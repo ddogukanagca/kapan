@@ -228,7 +228,7 @@ func _plain(src: Image) -> ImageTexture:
 	for y in 64:
 		for x in 64:
 			var c := im.get_pixel(x, y)
-			im.set_pixel(x, y, Color(1, 1, 1, c.a * (0.45 + 0.55 * smoothstep(0.25, 0.7, c.v))))
+			im.set_pixel(x, y, Color(1, 1, 1, c.a * (0.3 if c.v < 0.35 else (0.55 if c.s > 0.38 else 1.0))))
 	return ImageTexture.create_from_image(im)
 
 
