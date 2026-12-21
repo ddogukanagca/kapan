@@ -8,6 +8,7 @@ const { chromium } = createRequire(path.join(kok, '../../araclar/playwright-mcp/
 const [, , adres, sn = '40', yavas = '1', on = ''] = process.argv;
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-frame-rate-limit'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+if (process.env.KAPAN_SUNUCU) await p.addInitScript(`window.KAPAN_SUNUCU=${JSON.stringify(process.env.KAPAN_SUNUCU)}`);
 const t0 = Date.now();
 p.on('console', (m) => { const x = m.text(); if (!/AudioContext|^\s+at:/.test(x)) console.log(((Date.now() - t0) / 1000).toFixed(1), x.slice(0, 170)); });
 p.on('pageerror', (e) => console.log('SAYFA HATASI', e.message.slice(0, 200)));

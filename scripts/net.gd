@@ -64,10 +64,11 @@ func _on_closed() -> void:
 		closed.emit("Odayla bağlantı koptu ya da oda kapandı.")
 
 
-## Oda sunucusunun adresi. Sitede: sayfanın geldiği yer. Masaüstünde: ayarlardaki adres.
+## Oda sunucusunun adresi. Sitede: oda-sunucusu.js ne derse, yoksa sayfanın geldiği yer.
+## Masaüstünde: ayarlardaki adres.
 func site() -> String:
 	if OS.has_feature("web"):
-		return str(JavaScriptBridge.eval("location.origin", true))
+		return str(JavaScriptBridge.eval("window.KAPAN_SUNUCU || location.origin", true))
 	var s: String = Ayar.sunucu.strip_edges().trim_suffix("/")
 	if s != "" and not s.contains("://"):
 		s = ("http://" if s.contains(":") or s.begins_with("192.") or s.begins_with("10.") or s == "localhost" else "https://") + s
@@ -75,7 +76,8 @@ func site() -> String:
 
 
 func room_link() -> String:
-	return site() + "/?oda=" + room_code
+	var page := str(JavaScriptBridge.eval("location.origin", true)) if OS.has_feature("web") else site()
+	return page + "/?oda=" + room_code
 
 
 ## Site üzerinden oda kurar ya da odaya girer. Aynı ağ, farklı ev, tarayıcı, masaüstü fark etmez.

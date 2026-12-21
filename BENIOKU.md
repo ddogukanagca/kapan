@@ -17,6 +17,10 @@ Tarayıcıda ve masaüstünde aynı odada oynanır. Üst klasördeki `TASARIM.md
 `web/` klasörü tek başına çalışan sitedir: `node sunucu.js` hem oyunun sayfasını verir hem odaları taşır,
 ek paket istemez. `render.yaml` Render içindir; depo bağlanınca GitHub'a her gönderimde site yenilenir.
 
+Yayın iki parçadır, ikisi de GitHub'daki depoyu izler: sayfa Vercel'de (`vercel.json`), odalar Render'da (`render.yaml`).
+Render adresi değişirse `web/site/oda-sunucusu.js` içindeki `RENDER` satırını güncelle. Vercel odaları taşıyamaz:
+ücretsiz planda WebSocket en çok 5 dakika açık kalır ve bir odanın oyuncuları ayrı kopyalara düşebilir.
+
 Akış: seçim adası (karakter çantaları, herkes yalnız bıçaklı) -> çanta alan yayla rastgele yere ışınlanır -> maç.
 Silahlar ev çantalarında (`world.gd` `house_spots`), açıkta en çok 6 çanta vardır.
 
