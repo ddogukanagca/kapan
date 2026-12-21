@@ -1,0 +1,12 @@
+# Render bu dosyayı okuyup siteyi kurar. GitHub'a her gönderimde kendiliğinden yenilenir.
+services:
+  - type: web
+    name: kapan
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: web
+    buildCommand: "true"
+    startCommand: node sunucu.js
+    healthCheckPath: /saglik
+    autoDeployTrigger: commit

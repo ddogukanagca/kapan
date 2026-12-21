@@ -1,0 +1,4 @@
+.godot/
+*.import
+web/.gdignore.bak
+.playwright-mcp/

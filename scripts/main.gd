@@ -1,0 +1,294 @@
+extends Node
+## Giriş noktası: menü ile maç arasında geçer, test seçeneklerini okur.
+##
+## Test seçenekleri (-- işaretinden sonra):
+##   --solo | --host | --join=IP | --find    --bots=10  --level=1  --start-at=2 (oda bu sayıya ulaşınca başlat)
+##   --auto (oyuncuyu bot yönetir)  --yerel (yalnızca bu bilgisayar)  --seed=7  --fast=4
+##   --shots=klasör  --every=4 (saniye)  --quit-after=60  --ad=İsim  --kar=3  --once (tek maçtan sonra kapan)
+
+const Menu := preload("res://scripts/menu.gd")
+const Game := preload("res://scripts/game.gd")
+const Db := preload("res://scripts/db.gd")
+const A := preload("res://scripts/assets.gd")
+const Rig := preload("res://scripts/rig.gd")
+
+var menu: Node
+var game: Node
+var opt := {}
+var _shot_t := 0.0
+var _shot_n := 0
+var _life := 0.0
+var _olc := 0.0
+var _fps_t := -4.0
+var _fps_n := 0
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--"):
+			var q := a.substr(2).split("=", true, 1)
+			opt[q[0]] = q[1] if q.size() > 1 else "1"
+	if OS.has_feature("web"):
+		_web_options()
+	Net.my_name = opt.get("ad", Ayar.ad)
+	pass
+	Net.local_only = opt.has("yerel")
+	if opt.has("site"):
+		Ayar.sunucu = opt.site
+	Net.bot_target = int(opt.get("bots", 10))
+	Net.bot_level = int(opt.get("level", 1))
+	Engine.time_scale = float(opt.get("fast", 1.0))
+	if Engine.time_scale > 1.0:
+		Engine.max_physics_steps_per_frame = 32
+	Net.match_started.connect(_on_start)
+	Net.match_ended.connect(_on_end)
+	Net.closed.connect(func(m: String) -> void:
+		if opt.has("log"):
+			print("MENUYE DONULDU: ", m)
+		_to_menu(m))
+	if DisplayServer.get_name() != "headless":
+		await _icons()
+	_to_menu("")
+	if opt.has("solo"):
+		Net.solo()
+		Net.start_match(int(opt.get("seed", 0)))
+	elif opt.has("oda"):
+		menu.invite = str(opt.oda).to_upper().substr(0, 5)
+		menu.open("davet")
+		if opt.has("auto"):
+			Net.join(menu.invite)
+	elif opt.has("site-host"):
+		Net.roster_changed.connect(_try_auto)
+		Net.room_ready_print = true
+		Net.host_site()
+	elif opt.has("host"):
+		Net.host()
+		Net.roster_changed.connect(_try_auto)
+		_try_auto()
+	elif opt.has("find"):
+		Net.start_search()
+		await get_tree().create_timer(2.5).timeout
+		print("BULUNAN ODALAR ", Net.rooms.values().map(func(r): return [r.ad, r.sayi, r.port]))
+		if not Net.rooms.is_empty():
+			var ip: String = Net.rooms.keys()[0]
+			Net.join(Net.encode(ip, Net.rooms[ip].port))
+	elif opt.has("join"):
+		Net.failed.connect(func(m: String) -> void: print("BAGLANAMADI ", m))
+		Net.join(opt.join)
+
+
+## Tarayıcıda seçenekler adresten gelir: ?oda=KOD. Test seçenekleri yalnız localhost'ta geçer.
+func _web_options() -> void:
+	var host := str(JavaScriptBridge.eval("location.hostname", true))
+	var q := str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?")
+	for a in q.split("&", false):
+		var k := a.split("=", true, 1)
+		if k[0] == "oda" or host in ["localhost", "127.0.0.1"]:
+			opt[k[0]] = k[1].uri_decode() if k.size() > 1 else "1"
+
+
+func _try_auto() -> void:
+	if opt.has("start-at") and Net.roster.size() >= int(opt["start-at"]) and not Net.in_match:
+		Net.start_match.call_deferred(int(opt.get("seed", 0)))
+
+
+func _to_menu(message: String) -> void:
+	if game:
+		Net.game = null
+		game.queue_free()
+		game = null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if menu:
+		menu.show_message(message)
+		if not Net.online:
+			menu.open("ana")
+		return
+	menu = Menu.new()
+	add_child(menu)
+	menu.open("oda" if Net.online else "ana")
+	menu.show_message(message)
+
+
+func quit_to_menu() -> void:
+	Net.leave()
+	_to_menu("")
+
+
+func _on_start(cfg: Dictionary) -> void:
+	if menu:
+		menu.queue_free()
+		menu = null
+	# harita kurulurken ekran donar; önce yazıyı göster
+	var cover := _cover("Harita kuruluyor...")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not Net.in_match:
+		cover.queue_free()
+		return
+	game = Game.new()
+	game.name = "Game"
+	game.auto = opt.has("auto")
+	game.log_on = opt.has("log")
+	Net.game = game
+	game.setup(cfg)
+	game.ready_to_play.connect(cover.queue_free)
+	if opt.has("log"):
+		game.loading.connect(func(k: float) -> void: print("YUKLEME %d ms  %.2f" % [Time.get_ticks_msec(), k]))
+	game.loading.connect(func(k: float) -> void:
+		(cover.get_child(1) as Label).text = "Harita kuruluyor  %%%d" % int(k * 100.0))
+	add_child(game)
+	_fps_t = 0.0
+	_fps_n = 0
+
+
+func _cover(s: String) -> CanvasLayer:
+	var l := CanvasLayer.new()
+	l.layer = 50
+	add_child(l)
+	var c := ColorRect.new()
+	c.color = Ayar.C_BG
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.add_child(c)
+	var t := Label.new()
+	t.theme = Ayar.theme
+	t.text = s
+	if OS.has_feature("web"):
+		var n := Label.new()
+		n.theme = Ayar.theme
+		n.text = "İlk açılışta tarayıcı hazırlık yapar, biraz uzun sürebilir."
+		n.add_theme_color_override("font_color", Ayar.C_DIM)
+		n.set_anchors_preset(Control.PRESET_FULL_RECT)
+		n.offset_top = 90
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_child.call_deferred(n)
+	t.add_theme_font_size_override("font_size", 34)
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_child(t)
+	return l
+
+
+## Zayıf bilgisayar: maç sırasında kare hızı düşük kalırsa grafiği kendisi hafifletir.
+func _auto_quality(dt: float) -> void:
+	if not Ayar.otomatik or game == null or not game.started or Ayar.kalite == 0 or opt.has("shots"):
+		return
+	_fps_t += dt
+	_fps_n += 1
+	if _fps_t > 6.0:
+		var fps := _fps_n / _fps_t
+		_fps_t = 0.0
+		_fps_n = 0
+		if fps < 38.0:
+			Ayar.kalite -= 1
+			Ayar.apply()
+			game.hud.msg("Akıcılık için grafik hafifletildi.", Ayar.C_DIM)
+
+
+func _on_end() -> void:
+	if opt.has("once"):
+		get_tree().quit()
+		return
+	_to_menu("")
+	if opt.has("log"):
+		print("ODAYA DONULDU oyuncu=", Net.roster.size())
+	if opt.has("start-at"):
+		get_tree().create_timer(2.0).timeout.connect(_try_auto)
+
+
+# ------------------------------------------------------------ küçük resimler ---
+
+func _icons() -> void:
+	var wait: Array = []
+	for w in Db.WEAPON_ORDER + Db.GRENADE_ORDER:
+		wait.append(_icon("w_" + w, Vector2i(256, 128)))
+	for k in Db.ABILITIES:
+		wait.append(_icon("y_" + k, Vector2i(128, 128)))
+	for k in ["mermi", "sargi", "ilkyardim", "yelek"]:
+		wait.append(_icon("e_" + k, Vector2i(128, 128)))
+	for i in Db.CHARS.size():
+		wait.append(_icon("k_%d" % i, Vector2i(160, 160)))
+	for i in 3:
+		await get_tree().process_frame
+	for v in wait:
+		Ayar.icons[v.name] = ImageTexture.create_from_image(v.get_texture().get_image())
+		v.queue_free()
+
+
+func _icon(n: String, size: Vector2i) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.name = n
+	vp.size = size
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color("dfe8f0")
+	we.environment.ambient_light_energy = 1.1
+	vp.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.7, 2.6, 0)
+	sun.light_energy = 1.3
+	vp.add_child(sun)
+	var cam := Camera3D.new()
+	vp.add_child(cam)
+	if n.begins_with("y_") or n.begins_with("e_"):
+		var m := A.inst(n)
+		vp.add_child(m)
+		var bb := m.mesh.get_aabb()
+		var c := bb.get_center()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = maxf(bb.size.y, bb.size.x) * 1.1
+		cam.look_at_from_position(c + Vector3(0, 0, -2), c)
+		sun.rotation = Vector3(-0.6, PI - 0.5, 0)
+	elif n.begins_with("w_"):
+		var m := A.inst(n)
+		vp.add_child(m)
+		var bb := m.mesh.get_aabb()
+		var c := bb.get_center()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = maxf(maxf(bb.size.y, bb.size.z * 0.5) * 1.12, 0.17)
+		cam.look_at_from_position(c + Vector3(2, 0.0, 0), c)
+		sun.rotation = Vector3(-0.8, 1.2, 0)
+	else:
+		var r := Rig.new()
+		vp.add_child(r)
+		r.build(int(n.substr(2)))
+		cam.fov = 24
+		cam.look_at_from_position(Vector3(-0.75, 1.55, -2.25), Vector3(0.0, 1.36, 0))
+		sun.rotation = Vector3(-0.6, PI + 0.5, 0)
+	return vp
+
+
+# --------------------------------------------------------------------- test ---
+
+func _process(dt: float) -> void:
+	var real := dt / maxf(Engine.time_scale, 0.001)
+	_life += real
+	_auto_quality(real)
+	if opt.has("olc"):
+		_olc += real
+		if _olc > 3.0:
+			_olc = 0.0
+			print("OLCUM fps %d kare %.1f ms fizik %.1f ms cizim %d nesne %d kalite %d evre %d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Ayar.kalite, game.phase if game else -1])
+	if opt.has("quit-after") and _life > float(opt["quit-after"]):
+		print("SURE DOLDU")
+		get_tree().quit()
+	if opt.has("shots"):
+		_shot_t += real
+		if _shot_t > float(opt.get("every", 4)):
+			_shot_t = 0.0
+			get_viewport().get_texture().get_image().save_png("%s/o%02d.png" % [opt.shots, _shot_n])
+			_shot_n += 1
+			print("GECIKME payi %.3f ping %d" % [Net.lag, Net.ping])
+			print("FPS ", Engine.get_frames_per_second(), " ucgen ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+
+
+func _exit_tree() -> void:
+	Net.leave()

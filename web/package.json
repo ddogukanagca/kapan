@@ -1,0 +1,9 @@
+{
+  "name": "kapan-sunucu",
+  "version": "0.2.0",
+  "private": true,
+  "description": "KAPAN oyununun sayfası ve oda sunucusu",
+  "main": "sunucu.js",
+  "scripts": { "start": "node sunucu.js" },
+  "engines": { "node": ">=20" }
+}
