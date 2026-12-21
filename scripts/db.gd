@@ -8,12 +8,12 @@ const MAX_HP := 100.0
 const MAX_ARMOR := 50.0
 const ARMOR_ABSORB := 0.4        # zırh varken hasarın bu kadarını zırh yer
 
-# Hızlar m/sn. PUBG temposu: koşma 5,2; silah ağırlaştıkça biraz düşer.
-const WALK := 3.8
-const SPRINT := 5.2
-const CROUCH := 1.8
-const AIM_WALK := 2.2
-const JUMP := 5.6
+# Hızlar m/sn. İlk sürüm (4,6 / 6,9) ile gerçekçi sürüm (3,8 / 5,2) arası; silah ağırlaştıkça biraz düşer.
+const WALK := 4.5
+const SPRINT := 6.4
+const CROUCH := 2.3
+const AIM_WALK := 2.8
+const JUMP := 5.9
 const GRAVITY := 15.0
 const HEAD_Y := 1.12             # bu yüksekliğin üstü kafa sayılır
 
@@ -65,18 +65,20 @@ const WEAPON_ORDER := ["bicak", "tabanca", "altipatlar", "makineli", "pompali", 
 ## sekme: yukarı tepme (derece). dagilma: kalçadan, nisanli: nişandayken (derece).
 const WEAPONS := {
 	bicak = {ad="Bıçak", hasar=40.0, hiz=1.8, menzil=2.3, sarjor=0, sekme=0.0, dagilma=0.0, nisanli=0.0, kafa=1.0, oto=true, sarsinti=0.05, agir=1.05, v=0.0},
-	tabanca = {ad="Tabanca", hasar=20.0, hiz=5.0, menzil=160.0, sarjor=12, doldur=1.6, sekme=0.8, dagilma=1.3, nisanli=0.35, kafa=1.7, oto=false, sarsinti=0.10, agir=1.0, v=260.0},
-	altipatlar = {ad="Altıpatlar", hasar=48.0, hiz=1.7, menzil=200.0, sarjor=6, doldur=2.6, sekme=2.6, dagilma=1.5, nisanli=0.25, kafa=1.9, oto=false, sarsinti=0.22, agir=1.0, v=330.0},
-	makineli = {ad="Hafif Makineli", hasar=17.0, hiz=11.5, menzil=160.0, sarjor=28, doldur=2.1, sekme=0.42, dagilma=1.9, nisanli=0.65, kafa=1.4, oto=true, sarsinti=0.08, agir=0.98, v=300.0},
-	pompali = {ad="Pompalı", hasar=10.0, hiz=1.1, menzil=55.0, sarjor=6, doldur=2.8, sekme=3.4, dagilma=4.0, nisanli=3.2, kafa=1.25, oto=false, sacma=9, sarsinti=0.34, agir=0.96, v=250.0},
-	tufek = {ad="Piyade Tüfeği", hasar=24.0, hiz=7.5, menzil=340.0, sarjor=30, doldur=2.4, sekme=0.72, dagilma=1.7, nisanli=0.22, kafa=1.6, oto=true, sarsinti=0.11, agir=0.96, v=480.0},
-	sniper = {ad="Keskin Nişancı", hasar=78.0, hiz=0.65, menzil=520.0, sarjor=5, doldur=3.3, sekme=5.0, dagilma=4.5, nisanli=0.02, kafa=2.0, oto=false, durbun=true, sarsinti=0.4, agir=0.94, v=620.0},
+	tabanca = {ad="Tabanca", hasar=20.0, hiz=5.5, menzil=160.0, sarjor=12, doldur=1.4, sekme=0.9, dagilma=0.9, nisanli=0.3, kafa=1.7, oto=false, sarsinti=0.10, agir=1.0, v=260.0},
+	altipatlar = {ad="Altıpatlar", hasar=48.0, hiz=1.7, menzil=200.0, sarjor=6, doldur=2.3, sekme=2.6, dagilma=0.7, nisanli=0.2, kafa=1.9, oto=false, sarsinti=0.22, agir=1.0, v=330.0},
+	makineli = {ad="Hafif Makineli", hasar=16.0, hiz=12.5, menzil=160.0, sarjor=28, doldur=1.9, sekme=0.5, dagilma=1.6, nisanli=0.6, kafa=1.4, oto=true, sarsinti=0.08, agir=0.98, v=300.0},
+	pompali = {ad="Pompalı", hasar=10.0, hiz=1.15, menzil=55.0, sarjor=6, doldur=2.5, sekme=3.4, dagilma=4.0, nisanli=3.2, kafa=1.25, oto=false, sacma=9, sarsinti=0.34, agir=0.96, v=250.0},
+	tufek = {ad="Piyade Tüfeği", hasar=23.0, hiz=8.0, menzil=340.0, sarjor=30, doldur=2.2, sekme=0.75, dagilma=0.85, nisanli=0.2, kafa=1.6, oto=true, sarsinti=0.11, agir=0.96, v=480.0},
+	sniper = {ad="Keskin Nişancı", hasar=78.0, hiz=0.7, menzil=520.0, sarjor=5, doldur=2.9, sekme=5.0, dagilma=3.4, nisanli=0.02, kafa=2.0, oto=false, durbun=true, sarsinti=0.4, agir=0.94, v=620.0},
 	yay = {ad="Yay", hasar=48.0, hiz=1.3, menzil=170.0, sarjor=1, doldur=0.9, sekme=0.5, dagilma=1.6, nisanli=0.15, kafa=1.8, oto=false, sarsinti=0.05, agir=1.0, v=80.0, sessiz=true},
 }
-const BULLET_G := 14.0           # gerçekten biraz fazla: düşüş 150 metreden sonra görünür
+## Silah mermisi bu mesafeye kadar anında ve düz gider (ilk sürümün hissi).
+## Ötesinde uçuş süresi ve düşüş başlar: çok uzaktakinin önüne ve üstüne nişan alınır.
+const INSTANT := 80.0
+const BULLET_G := 14.0
 const ARROW_G := 9.8
-const ZERO := 60.0               # silahlar bu mesafeye ayarlı (yay 25)
-const RUN_SPREAD := 0.42         # her m/sn hız için eklenen dağılma (derece); nişanda yarısı
+const RUN_SPREAD := 0.16         # her m/sn hız için eklenen dağılma (derece); nişanda yarısı
 
 const GRENADE_ORDER := ["el", "molotof", "sisb"]
 const GRENADES := {
@@ -166,8 +168,12 @@ static func icon_of(it: String) -> String:
 	return "e_" + it
 
 
-## Nişangâhın sıfırlandığı mesafede mermi tam hedefe gitsin diye gereken küçük kaldırma açısı.
+## Ok 25 metrede tam nişana gitsin diye gereken küçük kaldırma açısı. Silahlar düz atar.
 static func zero_angle(w: String) -> float:
 	var v: float = WEAPONS[w].v
-	var d := 25.0 if w == "yay" else ZERO
-	return (ARROW_G if w == "yay" else BULLET_G) * d / (2.0 * v * v)
+	return ARROW_G * 25.0 / (2.0 * v * v) if w == "yay" else 0.0
+
+
+## Hedefe varış süresi: silahta ilk INSTANT metre bedava.
+static func flight(w: String, d: float) -> float:
+	return (d if w == "yay" else maxf(d - INSTANT, 0.0)) / float(WEAPONS[w].v)

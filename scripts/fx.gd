@@ -5,6 +5,7 @@ const A := preload("res://scripts/assets.gd")
 
 var _cube := BoxMesh.new()
 
+var _tr: Array = []           # izli mermiler
 var _light_budget := 0
 
 
@@ -137,6 +138,36 @@ func muzzle(pos: Vector3, dir: Vector3, big: bool) -> void:
 	_free_in(m, 0.045)
 	burst(pos + dir * 0.2, Color("ffb52e"), {n = 5, hiz = 6.0, omur = 0.14, boy = 0.05, yon = dir, yayilma = 24.0, emit = 2.0, yer = 0.0})
 	light(pos, Color("ffc46a"), 2.2, 6.0, 0.07)
+
+
+## Namludan hedefe akan parlak iz (ilk sürümdeki gibi).
+func tracer(a: Vector3, b: Vector3, big: bool) -> void:
+	var d := a.distance_to(b)
+	if d < 2.0:
+		return
+	var m := MeshInstance3D.new()
+	m.mesh = _cube
+	m.material_override = _mat(Color("ffe9a8"), 1.8)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	var dir := (b - a) / d
+	m.basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+	_tr.append({m = m, a = a, dir = dir, d = d, t = 0.0, w = 0.045 if big else 0.026, big = big})
+
+
+func _process(dt: float) -> void:
+	for i in range(_tr.size() - 1, -1, -1):
+		var t: Dictionary = _tr[i]
+		t.t += dt * (520.0 if t.big else 330.0)
+		var len: float = 9.0 if t.big else 5.5
+		if t.t - len > t.d:
+			t.m.queue_free()
+			_tr.remove_at(i)
+			continue
+		var s0: float = clampf(t.t - len, 0.0, t.d)
+		var s1: float = clampf(t.t, 0.0, t.d)
+		t.m.position = t.a + t.dir * (s0 + s1) * 0.5
+		t.m.scale = Vector3(t.w, t.w, maxf(s1 - s0, 0.05))
 
 
 ## Uçan merminin görüntüsü; konumunu game.gd yürütür.

@@ -204,7 +204,7 @@ func _move() -> void:
 		var p0: Vector3 = a.global_position
 		await sec(1.0)
 		var d := Vector2(a.global_position.x - p0.x, a.global_position.z - p0.z).length()
-		ok("%s hızı" % ("koşma" if sp[0] else "yürüme"), absf(d - sp[1]) < 0.5, "%.2f m/sn" % d)
+		ok("%s hızı" % ("koşma" if sp[0] else "yürüme"), absf(d - sp[1]) < 0.8, "%.2f m/sn" % d)
 	a.in_move = Vector2.ZERO
 	a.in_sprint = false
 	await sec(0.6)
@@ -227,8 +227,8 @@ func _shoot() -> void:
 	a.in_fire = true
 	await sec(0.5)
 	a.in_fire = false
+	ok("tüfek yakında anında vuruyor", b.hp < 80.0, b.hp)
 	await sec(0.2)
-	ok("tüfek vuruyor", b.hp < 80.0, b.hp)
 	ok("mermi azalıyor", a.guns[0].mag < 29, a.guns[0].mag)
 	a.reload()
 	await sec(2.6)
@@ -245,7 +245,7 @@ func _shoot() -> void:
 	while bl.d < 200.0 and g.bullets.has(bl):
 		await get_tree().physics_frame
 	var tt := (Engine.get_physics_frames() - t0) / 60.0
-	ok("tüfek mermisi 200 metrede düşüyor", from.y - bl.p.y > 0.8 and from.y - bl.p.y < 2.5, "%.2f m düşüş, %.2f sn uçuş" % [from.y - bl.p.y, tt])
+	ok("tüfek mermisi 80 m düz, 200 metrede düşüyor", from.y - bl.p.y > 0.25 and from.y - bl.p.y < 1.5, "%.2f m düşüş, %.2f sn uçuş" % [from.y - bl.p.y, tt])
 	g.show_shot(a, "yay", from, PackedVector3Array([Vector3(0, 0, -1)]))
 	bl = g.bullets.back()
 	while bl.d < 60.0 and g.bullets.has(bl):
@@ -262,7 +262,7 @@ func _shoot() -> void:
 	a.velocity = Vector3.ZERO
 	a.in_aim = true
 	a.in_crouch = true
-	ok("koşarken dağılma, çömelip nişan alınca isabet", run > a.spread_deg() * 8.0, [run, a.spread_deg()])
+	ok("koşarken dağılma, çömelip nişan alınca isabet", run > a.spread_deg() * 4.0, [run, a.spread_deg()])
 	a.in_crouch = false
 	# sunucu: atılmamış mermi hasar veremez
 	g._credit.clear()

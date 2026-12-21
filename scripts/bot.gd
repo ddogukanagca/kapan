@@ -318,7 +318,7 @@ func _fight(dt: float) -> void:
 	var W: Dictionary = Db.WEAPONS.get(f.weapon(), Db.WEAPONS.bicak)
 	if W.v > 0.0:
 		# önleme: mermi varana kadar hedefin gideceği yer ve merminin düşüşü
-		var ft: float = dist / W.v
+		var ft: float = Db.flight(f.weapon(), dist)
 		var ev: Vector3 = _enemy.velocity if _enemy.local else _enemy._vel_net
 		to += Vector3(ev.x, 0, ev.z) * ft * [0.5, 0.8, 1.0][level]
 		to.y += 0.5 * (Db.ARROW_G if f.weapon() == "yay" else Db.BULLET_G) * ft * ft - tan(Db.zero_angle(f.weapon())) * dist

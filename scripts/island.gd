@@ -12,6 +12,7 @@ const N := S * 2 + 1
 var H := PackedFloat32Array()
 var bag_spots: Array[Vector3] = []
 var _taken: Array = []
+var _core := 8.0                 # çantaların toplandığı orta alanın yarıçapı
 
 
 func build(seed_: int, count: int) -> void:
@@ -28,16 +29,15 @@ func build(seed_: int, count: int) -> void:
 			var z := j - S
 			var r := Vector2(x, z).length()
 			H[j * N + i] = noise.get_noise_2d(x, z) * 4.5 * smoothstep(Db.ISLE_R, Db.ISLE_R * 0.7, r) - smoothstep(Db.ISLE_R - 3.0, Db.ISLE_R, r) * 0.8
+	_core = 2.1 * sqrt(float(count)) + 1.0
 	_ground()
 	_props(rng)
-	# çantalar: birbirinden en uzak rastgele noktalar
+	# çantalar adanın tam ortasında toplanır, aralarında birer kişilik boşluk kalır
 	for k in count:
 		var best := Vector2.ZERO
 		var bd := -INF
-		for t in 26:
-			var p := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * (Db.ISLE_R - 6.0)
-			if not _free(p, 1.6):
-				continue
+		for t in 60:
+			var p := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * _core
 			var d := 99.0
 			for b in bag_spots:
 				d = minf(d, Vector2(b.x, b.z).distance_to(p))
@@ -80,7 +80,7 @@ func _ground() -> void:
 			var z := sin(a) * r
 			V.append(Vector3(x, h(x, z), z))
 			NN.append(Vector3(h(x - 1, z) - h(x + 1, z), 2.0, h(x, z - 1) - h(x, z + 1)).normalized())
-			C.append(Color(0.9 if r < 5.0 else 0.0, 0.0, 0.0))
+			C.append(Color(0.9 if r < _core + 2.5 else 0.0, 0.0, 0.0))
 	for q in rings:
 		for s in seg:
 			var a0 := q * seg + s
@@ -163,7 +163,7 @@ func _props(rng: RandomNumberGenerator) -> void:
 	var mb := MB.new()
 	for i in 7:
 		var a := TAU * i / 7.0
-		var p := Vector2.from_angle(a) * 7.0
+		var p := Vector2.from_angle(a) * (_core + 5.0)
 		var hh: float = [2.6, 1.0, 3.2, 1.4, 2.2, 0.8, 1.8][i]
 		var t := Transform3D(Basis(Vector3.UP, -a), Vector3(p.x, h(p.x, p.y), p.y))
 		mb.box(t, Vector3(0, hh * 0.5 - 0.2, 0), Vector3(0.9, hh + 0.4, 1.3), "tas", Color("e8dcc4"))
@@ -181,7 +181,7 @@ func _props(rng: RandomNumberGenerator) -> void:
 	add_child(mb.build())
 	for i in 30:
 		var p := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * (Db.ISLE_R - 3.0)
-		if p.length() < 10.0 or not _free(p, 2.6):
+		if p.length() < _core + 6.0 or not _free(p, 2.6):
 			continue
 		var yaw := rng.randf() * TAU
 		match i % 5:

@@ -12,10 +12,10 @@ MAÇ
 4. Herkes yalnız yayla başlar. Silahlar evlerin içindedir; düşen oyuncular da yağmalanır.
 5. Daralan alanda kal, son kalan ol.
 
-NİŞAN: Mermi uzakta aşağı düşer ve yolda zaman geçirir. Koşanın önüne, uzaktakinin
-biraz üstüne nişan al. Durup nişan almak, koşarken ateş etmekten çok daha isabetlidir.
+NİŞAN: Mermi 80 metreye kadar dümdüz ve anında gider. Daha uzakta düşmeye başlar; koşanın
+önüne, uzaktakinin biraz üstüne nişan al. Yayda ok her mesafede düşer.
 
-TUŞLAR (Ayarlar > Tuşlar bölümünden değişir)
+TUŞLAR (hepsi Ayarlar > Klavye bölümünden değişir, ateş ve nişan dahil)
 W A S D yürü      Shift koş        Boşluk zıpla              C çömel (sessiz)
 Sol tık ateş      Sağ tık nişan    R doldur                  1 2 3 silah
 4 bomba (tekrar bas: tür değiştir) G silahı at               T çanta aç / silah al

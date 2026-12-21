@@ -213,8 +213,23 @@ func _icons() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	for v in wait:
-		Ayar.icons[v.name] = ImageTexture.create_from_image(v.get_texture().get_image())
+		var im: Image = v.get_texture().get_image()
+		Ayar.icons[v.name] = ImageTexture.create_from_image(im)
+		if v.name.begins_with("y_") or v.name.begins_with("e_"):
+			Ayar.icons["s_" + v.name] = _plain(im)
 		v.queue_free()
+
+
+## Simgenin tek renk, sade hali: beyaz siluet, koyu ayrıntılar yarı saydam.
+func _plain(src: Image) -> ImageTexture:
+	var im := src.duplicate() as Image
+	im.convert(Image.FORMAT_RGBA8)
+	im.resize(64, 64, Image.INTERPOLATE_LANCZOS)
+	for y in 64:
+		for x in 64:
+			var c := im.get_pixel(x, y)
+			im.set_pixel(x, y, Color(1, 1, 1, c.a * (0.45 + 0.55 * smoothstep(0.25, 0.7, c.v))))
+	return ImageTexture.create_from_image(im)
 
 
 func _icon(n: String, size: Vector2i) -> SubViewport:

@@ -300,8 +300,8 @@ func _draw_all() -> void:
 		_weapons(S)
 		if me.mode != Rig.Mode.GROUND and not me.frozen:
 			var alt: float = me.global_position.y - game.ground(me.global_position)
-			_t(Vector2(c.x, S.y - 190), "%d m" % alt, 34, Ayar.C_TEXT, 1, true)
-			_t(Vector2(c.x, S.y - 156), "%s%s%s%s ile yönlen, beğendiğin çantaya süzül" % [Ayar.key_name("ileri"), Ayar.key_name("sol"), Ayar.key_name("geri"), Ayar.key_name("sag")], 20, Ayar.C_TEXT, 1)
+			_t(Vector2(c.x, S.y - 190), "%d m" % maxf(minf(alt, me.global_position.y - Db.ISLE_Y), 0.0), 34, Ayar.C_TEXT, 1, true)
+			_t(Vector2(c.x, S.y - 156), "%s%s%s%s ile yönlen, ortadaki çantalara süzül" % [Ayar.key_name("ileri"), Ayar.key_name("sol"), Ayar.key_name("geri"), Ayar.key_name("sag")], 20, Ayar.C_TEXT, 1)
 	elif not game.over:
 		_spectate(S)
 	if game.phase == 0 and game.started:
@@ -459,41 +459,37 @@ func _weapons(S: Vector2) -> void:
 		y -= h + 8
 
 
-## Sol altta üç kutu: kendi yeteneğin, bulduğun yetenek, can. Simge ne yaptığını anlatır.
+## Sol altta üç sade simge: kendi yeteneğin, bulduğun yetenek, can. Kutu ve yazı yok, göz yormaz.
 func _abilities(S: Vector2) -> void:
 	var me: Node = game.me
 	var own: String = Db.CHARS[me.ch].yetenek
-	var w := 98.0
-	var h := 112.0
-	var x := 24.0
-	var y := S.y - 24.0 - h
 	var heal_n: int = me.heals.sargi + me.heals.ilkyardim
-	var tiles := [
-		["yetenek", "y_" + own, Db.ABILITIES[own].kisa, me.ab_cd, Db.ABILITIES[own].bekleme, Db.CHARS[me.ch].renk.lightened(0.2), "", own],
-		["yetenek2", "y_" + me.ab2 if me.ab2 != "" else "", Db.ABILITIES[me.ab2].kisa if me.ab2 != "" else "Boş", 0.0, 1.0, Ayar.C_TEAL, "x%d" % me.ab2_n if me.ab2_n > 1 else "", me.ab2],
-		["iyiles", "e_ilkyardim" if me.heals.ilkyardim > 0 and (me.hp < 55.0 or me.heals.sargi <= 0) else "e_sargi", "Can", 0.0, 1.0, Color("7fd06a"), str(heal_n), "can"],
-	]
-	for q in tiles:
-		var empty: bool = q[1] == "" or (q[7] == "can" and heal_n == 0)
-		var ready: bool = not empty and q[3] <= 0.0 and (me.ab_gap <= 0.0 or q[7] == "can")
-		var r := Rect2(x, y, w, h)
-		var c: Color = q[5]
-		_box(r, Color(c.darkened(0.72), 0.5) if not empty else Color(Ayar.C_BG, 0.28), Color(c, 0.95 if ready else 0.35), 3.0 if ready else 2.0)
-		var ir := Rect2(x + 14, y + 10, w - 28, w - 28)
-		if q[1] != "":
-			_icon(q[1], ir, (1.0 if ready else 0.38) if not empty else 0.22)
+	var big: bool = me.heals.ilkyardim > 0 and (me.hp < 55.0 or me.heals.sargi <= 0)
+	var w := 46.0
+	var x := 28.0
+	var y := S.y - 88.0
+	# eylem, simge, var mı, bekleme, bekleme süresi, sayı, etkin yetenek
+	for q in [
+		["yetenek", "s_y_" + own, true, me.ab_cd, Db.ABILITIES[own].bekleme, 0, own],
+		["yetenek2", "s_y_" + me.ab2, me.ab2 != "", 0.0, 1.0, me.ab2_n if me.ab2_n > 1 else 0, me.ab2],
+		["iyiles", "s_e_ilkyardim" if big else "s_e_sargi", heal_n > 0, 0.0, 1.0, heal_n, ""],
+	]:
+		var ready: bool = q[2] and q[3] <= 0.0 and (me.ab_gap <= 0.0 or q[0] == "iyiles")
+		var a := 0.92 if ready else (0.35 if q[2] else 0.0)
+		if q[2]:
+			# ince koyu gölge: parlak çimende de seçilir
+			for o in [Vector2(2, 2), Vector2(-1, 1), Vector2(0, -1)]:
+				_icon(q[1], Rect2(Vector2(x, y) + o, Vector2(w, w)), a * 0.4, Color(0.03, 0.07, 0.05))
+			_icon(q[1], Rect2(x, y, w, w), a)
 		if q[3] > 0.0:
-			# bekleme: karanlık perde yukarıdan aşağı iner, ortada saniye
-			var k: float = q[3] / q[4]
-			draw.draw_rect(Rect2(x + 3, y + 3, w - 6, (h - 30) * k), Color(0.03, 0.06, 0.05, 0.55))
-			_t(Vector2(x + w * 0.5, y + 60), str(ceili(q[3])), 32, Ayar.C_TEXT, 1, true)
-		if q[7] != "" and me.has_eff(q[7]):
-			draw.draw_rect(Rect2(x, y - 8, w * me.eff[q[7]] / Db.ABILITIES[q[7]].sure, 5), c)
-		_small_key(r.position + Vector2(6, 6), Ayar.key_name(q[0]), ready)
-		if q[6] != "":
-			_t(Vector2(r.end.x - 8, y + 24), q[6], 18, Ayar.C_TEXT if not empty else Ayar.C_DIM, 2, true)
-		_t(Vector2(x + w * 0.5, r.end.y - 9), q[2], 15, Ayar.C_TEXT if ready else Ayar.C_DIM, 1)
-		x += w + 8
+			_t(Vector2(x + w * 0.5, y + 32), str(ceili(q[3])), 22, Color(1, 1, 1, 0.85), 1, true)
+			draw.draw_rect(Rect2(x, y + w + 3, w * (1.0 - q[3] / q[4]), 2), Color(1, 1, 1, 0.6))
+		if q[6] != "" and me.has_eff(q[6]):
+			draw.draw_rect(Rect2(x, y + w + 3, w * me.eff[q[6]] / Db.ABILITIES[q[6]].sure, 3), Ayar.C_GOLD)
+		if q[5] > 0:
+			_t(Vector2(x + w + 2, y + 14), str(q[5]), 14, Color(1, 1, 1, 0.8), 2, true)
+		_t(Vector2(x + w * 0.5, y + w + 24), Ayar.key_name(q[0]), 15, Color(1, 1, 1, 0.75 if ready else 0.32), 1)
+		x += w + 20.0
 
 
 func _cross(c: Vector2) -> void:
@@ -849,12 +845,12 @@ func became(c: int) -> void:
 	_became = {ch = c, t = 0.0}
 
 
-func _icon(n: String, r: Rect2, a: float = 1.0) -> void:
+func _icon(n: String, r: Rect2, a: float = 1.0, c: Color = Color.WHITE) -> void:
 	if Ayar.icons.has(n):
 		var tx: Texture2D = Ayar.icons[n]
 		var s := tx.get_size()
 		var k := minf(r.size.x / s.x, r.size.y / s.y)
-		draw.draw_texture_rect(tx, Rect2(r.position + (r.size - s * k) * 0.5, s * k), false, Color(1, 1, 1, a))
+		draw.draw_texture_rect(tx, Rect2(r.position + (r.size - s * k) * 0.5, s * k), false, Color(c, a))
 
 
 func _isle_info(S: Vector2) -> void:

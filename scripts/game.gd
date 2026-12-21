@@ -98,7 +98,8 @@ func _ready() -> void:
 	var n: int = cfg.list.size()
 	for i in n:
 		var info: Dictionary = cfg.list[i]
-		var p := Vector2.from_angle(a0 + TAU * i / n) * sr.randf_range(14.0, 34.0)
+		# herkes adanın kenarından, yüzü ortaya dönük süzülür
+		var p := Vector2.from_angle(a0 + TAU * i / n) * (Db.ISLE_R + sr.randf_range(6.0, 12.0))
 		var f := Fighter.new()
 		f.mine = info.slot == my_slot and not info.bot
 		f.local = f.mine or (server and info.bot)
@@ -666,10 +667,40 @@ func show_shot(f: Fighter, w: String, from: Vector3, dirs: PackedVector3Array) -
 	var m: Vector3 = from + dirs[0] * 0.6 - Vector3(0, 0.12, 0) if scoped else f.rig.muzzle_pos()
 	if not scoped and w != "yay":
 		fx.muzzle(m, dirs[0], w in ["pompali", "sniper", "altipatlar"])
+	if w == "yay":
+		for d in dirs:
+			bullets.append({p = from, v = d * W.v, g = Db.ARROW_G, w = w, f = f, own = f.local, d = 0.0, off = m - from, m = fx.bullet(w), from = m, near = false})
+		_move_bullets(0.0)
+		return
+	# yakın mesafe: mermi anında gider, parlak iz namludan hedefe akar
+	var space := get_world_3d().direct_space_state
+	var hits := {}
+	var reach := minf(Db.INSTANT, W.menzil)
 	for d in dirs:
-		bullets.append({p = from, v = d * W.v, g = Db.ARROW_G if w == "yay" else Db.BULLET_G, w = w, f = f, own = f.local, d = 0.0,
-			off = m - from, m = fx.bullet(w), from = m, near = false})
+		var end := from + d * reach
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, end, 7, [f.get_rid()]))
+		var b := {p = end, v = d * W.v, g = Db.BULLET_G, w = w, f = f, own = f.local, d = reach, off = Vector3.ZERO, m = null, from = m, near = false}
+		if not h.is_empty():
+			end = h.position
+			b.p = end
+			b.d = from.distance_to(end)
+			_bullet_hit(b, h, hits)
+		elif W.menzil > reach:
+			b.m = fx.bullet(w)
+			bullets.append(b)
+		fx.tracer(m, end, w == "sniper")
+		if f != me and me.alive and Geometry3D.get_closest_point_to_segment(me.eye(), from, end).distance_to(me.eye()) < 1.8:
+			Sfx.at("viz", me.eye() + Vector3(randf() - 0.5, 0, randf() - 0.5), 0.0)
+		if w == "sniper" and not h.is_empty():
+			fx.trail(m, end)
+	_send_hits(hits)
 	_move_bullets(0.0)
+
+
+func _send_hits(hits: Dictionary) -> void:
+	for k in hits:
+		var q: Array = hits[k]
+		up(q[4], "c_hit", [q[0], q[1], q[2], q[3]])
 
 
 func _move_bullets(dt: float) -> void:
@@ -706,9 +737,7 @@ func _move_bullets(dt: float) -> void:
 		b.m.position = b.p + b.off * maxf(1.0 - b.d / 15.0, 0.0)
 		var dir: Vector3 = b.v.normalized()
 		b.m.basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(b.m.get_meta("s"))
-	for k in hits:
-		var q: Array = hits[k]
-		up(q[4], "c_hit", [q[0], q[1], q[2], q[3]])
+	_send_hits(hits)
 
 
 func _bullet_hit(b: Dictionary, h: Dictionary, hits: Dictionary) -> void:
@@ -763,6 +792,10 @@ func _move_throws(dt: float) -> void:
 	for i in range(_throws.size() - 1, -1, -1):
 		var g: Dictionary = _throws[i]
 		g.t -= dt
+		if g.get("dur", false):
+			if server and g.t <= 0.0:
+				Net.to_all("s_boom", [g.id, g.slot, g.k, g.m.position])
+			continue
 		g.v.y -= 13.0 * dt
 		var p: Vector3 = g.m.position
 		var n: Vector3 = p + g.v * dt
@@ -775,6 +808,9 @@ func _move_throws(dt: float) -> void:
 			g.v = g.v.bounce(h.normal) * Vector3(0.55, 0.36, 0.55)
 			if sp > 3.0:
 				Sfx.at("tahta", n, -10.0, 1.5)
+			# yavaşlayan bomba yamaçtan aşağı kaymaz, olduğu yerde kalır
+			elif h.normal.y > 0.6:
+				g.dur = true
 		g.m.position = n
 		g.m.rotate_x(g.v.length() * dt * 0.8)
 		if server and (g.t <= 0.0 or (hit and g.k == "molotof")):

@@ -4,8 +4,9 @@ extends Node
 const PATH := "user://ayar2.cfg"
 const KEYS := ["ad", "fare", "fare_nisan", "fare_durbun", "fov", "nisan_bas", "ters_y", "imlec_renk", "imlec_boy", "sunucu", "tuslar", "otomatik", "ses", "kalite", "piksel", "sarsinti", "tam_ekran"]
 const IMLEC := ["ffffff", "7dff8a", "5fe3ff", "ffe25a", "ff6ad5"]
-## Değiştirilebilen tuşlar: eylem, görünen ad, varsayılan
+## Değiştirilebilen tuşlar: eylem, görünen ad, varsayılan. Eksi sayılar fare düğmesidir (-1 sol, -2 sağ).
 const TUSLAR := [
+	["ates", "Ateş", -1], ["nisan", "Nişan", -2],
 	["ileri", "İleri", KEY_W], ["geri", "Geri", KEY_S], ["sol", "Sol", KEY_A], ["sag", "Sağ", KEY_D],
 	["kos", "Koş", KEY_SHIFT], ["zipla", "Zıpla", KEY_SPACE], ["comel", "Çömel", KEY_C],
 	["yetenek", "Kendi yeteneğin", KEY_Q], ["yetenek2", "Bulunan yetenek", KEY_E], ["iyiles", "Can yenile", KEY_F],
@@ -98,7 +99,7 @@ func _inputs() -> void:
 	for q in TUSLAR:
 		InputMap.add_action(q[0])
 		_bind(q[0], int(tuslar.get(q[0], q[2])))
-	for b in [["ates", MOUSE_BUTTON_LEFT], ["nisan", MOUSE_BUTTON_RIGHT], ["sonraki", MOUSE_BUTTON_WHEEL_DOWN], ["onceki", MOUSE_BUTTON_WHEEL_UP]]:
+	for b in [["sonraki", MOUSE_BUTTON_WHEEL_DOWN], ["onceki", MOUSE_BUTTON_WHEEL_UP]]:
 		InputMap.add_action(b[0])
 		var e := InputEventMouseButton.new()
 		e.button_index = b[1]
@@ -107,6 +108,11 @@ func _inputs() -> void:
 
 func _bind(a: String, code: int) -> void:
 	InputMap.action_erase_events(a)
+	if code < 0:
+		var m := InputEventMouseButton.new()
+		m.button_index = -code as MouseButton
+		InputMap.action_add_event(a, m)
+		return
 	var e := InputEventKey.new()
 	e.physical_keycode = code as Key
 	InputMap.action_add_event(a, e)
@@ -128,11 +134,15 @@ func _code(a: String) -> int:
 	for e in InputMap.action_get_events(a):
 		if e is InputEventKey:
 			return e.physical_keycode
+		if e is InputEventMouseButton:
+			return -e.button_index
 	return 0
 
 
 func key_name(a: String) -> String:
 	var c := _code(a)
+	if c < 0:
+		return {-1: "Sol tık", -2: "Sağ tık", -3: "Orta tık"}.get(c, "Fare %d" % -c)
 	return {KEY_SPACE: "Boşluk", KEY_CTRL: "Ctrl", KEY_ESCAPE: "Esc", KEY_TAB: "Tab", KEY_SHIFT: "Shift"}.get(c, OS.get_keycode_string(c as Key))
 
 

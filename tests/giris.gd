@@ -65,6 +65,11 @@ func _ready() -> void:
 	m.menu.open("ayar")
 	await sec(0.2)
 	await shot("ayar")
+	for c in m.menu.left.get_children():
+		if c.has_method("_open"):
+			c._open(1)
+	await sec(0.2)
+	await shot("klavye")
 	Net.start_match(7)
 	while m.game == null:
 		await get_tree().process_frame
@@ -113,6 +118,7 @@ func _ready() -> void:
 	mm.relative = Vector2(200, 0)
 	Input.parse_input_event(mm)
 	await sec(0.1)
+	print("durum: canli %s evre %d donuk %s duraklatma %s fare %d odak %s" % [a.alive, g.phase, a.frozen, g.cam_ctl.paused, Input.mouse_mode, get_window().has_focus()])
 	ok("fare kamerayı çeviriyor", absf(wrapf(g.cam_ctl.yaw - y0, -PI, PI)) > 0.3)
 	a.ab_cd = 0.0
 	await tap(KEY_Q)
@@ -162,6 +168,16 @@ func _ready() -> void:
 	await sec(0.2)
 	ok("tuş değiştirme çalışıyor", a.in_crouch)
 	key(KEY_X, false)
+	Ayar.rebind("ates", KEY_K)
+	a.guns[0].mag = 20
+	a.reload_t = 0.0
+	a.heal_t = 0.0
+	a.select(0)
+	await sec(0.5)
+	await tap(KEY_K)
+	ok("ateş klavyeye alınabiliyor", a.guns[0].mag < 20, a.guns[0].mag)
+	Ayar.rebind("ates", -1)
+	ok("ateş fareye geri dönüyor", Ayar.key_name("ates") == "Sol tık")
 	Ayar.rebind("comel", KEY_C)
 	Ayar.tuslar = {}
 	await tap(KEY_ESCAPE)

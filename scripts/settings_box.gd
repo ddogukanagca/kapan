@@ -1,5 +1,5 @@
 extends VBoxContainer
-## Ayar kutusu: ana menüde ve oyun içi menüde aynısı kullanılır. Üç sekme: nişan, tuşlar, görüntü.
+## Ayar kutusu: ana menüde ve oyun içi menüde aynısı kullanılır. Üç sekme: nişan, klavye, görüntü.
 
 var _body: VBoxContainer
 var _tabs: Array[Button] = []
@@ -13,7 +13,7 @@ func _ready() -> void:
 	add_child(h)
 	for i in 3:
 		var b := Button.new()
-		b.text = ["Nişan", "Tuşlar", "Görüntü ve ses"][i]
+		b.text = ["Nişan", "Klavye", "Görüntü ve ses"][i]
 		b.toggle_mode = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_open.bind(i))
@@ -48,6 +48,12 @@ func _open(i: int) -> void:
 			_choice("İmleç rengi", "imlec_renk", ["Beyaz", "Yeşil", "Mavi", "Sarı", "Pembe"])
 			_slider("İmleç boyu", "imlec_boy", 0.5, 2.0)
 		1:
+			var info := Label.new()
+			info.text = "Değiştirmek istediğine tıkla, sonra yeni tuşa ya da fare düğmesine bas."
+			info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			info.add_theme_font_size_override("font_size", 16)
+			info.add_theme_color_override("font_color", Ayar.C_DIM)
+			_body.add_child(info)
 			for q in Ayar.TUSLAR:
 				var h := _row(q[1])
 				var b := Button.new()
@@ -87,14 +93,23 @@ func _open(i: int) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if _wait == "" or not e is InputEventKey or not e.pressed:
+	if _wait == "" or not (e is InputEventKey or e is InputEventMouseButton) or not e.pressed:
 		return
+	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		return      # tekerlek listeyi kaydırır ve silah değiştirir
 	get_viewport().set_input_as_handled()
 	var a := _wait
 	_wait = ""
-	if e.physical_keycode != KEY_ESCAPE:
+	if e is InputEventMouseButton:
+		Ayar.rebind(a, -e.button_index)
+	elif e.physical_keycode != KEY_ESCAPE:
 		Ayar.rebind(a, e.physical_keycode)
+	# liste kaydığı yerde kalsın
+	var sc := _body.get_parent() as ScrollContainer
+	var y := sc.scroll_vertical
 	_open(1)
+	await get_tree().process_frame
+	sc.scroll_vertical = y
 
 
 func _row(name_: String) -> HBoxContainer:

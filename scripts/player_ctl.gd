@@ -181,8 +181,8 @@ func _camera(dt: float) -> void:
 		want_fov = 13.0
 	elif ads:
 		want_fov = fov * 0.68
-	elif mine and f.in_sprint and f.velocity.length() > 4.6:
-		want_fov = fov + 5.0
+	elif mine and f.in_sprint and f.velocity.length() > 5.5:
+		want_fov = fov + 6.0
 	elif t.mode == Rig.Mode.FREEFALL:
 		want_fov = fov + 10.0
 	cam.fov = lerpf(cam.fov, want_fov, 1.0 - exp(-dt * 14.0))

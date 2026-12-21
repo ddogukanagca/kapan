@@ -243,7 +243,9 @@ func _simulate(dt: float) -> void:
 			velocity.y = lerpf(velocity.y, -(Db.CHUTE_FALL if ch_open else Db.FREEFALL), 1.0 - exp(-dt * (4.0 if ch_open else 1.5)))
 			move_and_slide()
 			var g: float = game.ground(position)
-			if not ch_open and (position.y - g < Db.CHUTE_AUTO or (in_jump and position.y - g < Db.DROP_HEIGHT - 12.0)):
+			# adanın dışındayken de paraşüt ada yüksekliğine göre açılır
+			var alt: float = position.y - (maxf(g, Db.ISLE_Y) if game.phase == 0 else g)
+			if not ch_open and (alt < Db.CHUTE_AUTO or (in_jump and alt < Db.DROP_HEIGHT - 12.0)):
 				mode = Rig.Mode.CHUTE
 				Sfx.at("parasut", position)
 			if is_on_floor() or position.y < g + 0.05:
@@ -267,7 +269,7 @@ func _simulate(dt: float) -> void:
 				_stagger -= dt
 				sp *= 0.35
 			# kalkış ve duruş ağırlıklı: birden tam hıza çıkmaz
-			var acc := (9.0 if dir.length() > 0.1 else 12.0) if is_on_floor() else 1.6
+			var acc := 13.0 if is_on_floor() else 2.4
 			velocity.x = lerpf(velocity.x, dir.x * sp, 1.0 - exp(-dt * acc))
 			velocity.z = lerpf(velocity.z, dir.z * sp, 1.0 - exp(-dt * acc))
 			if is_on_floor():
@@ -495,7 +497,7 @@ func spread_deg() -> float:
 	var s: float = W.nisanli if in_aim else W.dagilma
 	s += Vector2(velocity.x, velocity.z).length() * Db.RUN_SPREAD * (0.5 if in_aim else 1.0)
 	if not is_on_floor():
-		s += 4.0
+		s += 2.4
 	if in_crouch:
 		s *= 0.75
 	return s + bloom * (0.6 if in_aim else 1.0)
@@ -537,17 +539,18 @@ func _try_fire(w: String) -> void:
 	var sp := deg_to_rad(spread_deg())
 	var side := aim_dir.cross(Vector3.UP).normalized()
 	var up := side.cross(aim_dir)
-	# nişangâh belli bir mesafeye ayarlı: yakında düz, uzakta mermi aşağı düşer
+	# silah düz atar, ok hafif yukarıdan
 	var base := (aim_dir + up * tan(Db.zero_angle(w))).normalized()
 	for i in W.get("sacma", 1):
 		var r := sqrt(randf()) * sp
 		var a := randf() * TAU
 		dirs.append((base + (side * cos(a) + up * sin(a)) * tan(r)).normalized())
-	bloom = minf(bloom + W.sekme * 0.5, 3.5)
+	bloom = minf(bloom + W.sekme * 0.45, 3.5)
 	if has_eff("gorunmez"):
 		eff.gorunmez = 0.0
-	game.show_shot(self, w, from, dirs)
+	# önce atış bildirilir; anında isabet eden mermi ancak ondan sonra sayılır
 	game.up(self, "c_fire", [Db.WEAPON_ORDER.find(w), from, dirs])
+	game.show_shot(self, w, from, dirs)
 	if mine:
 		game.cam_ctl.recoil(W.sekme * (0.6 if in_aim else 1.0) * (0.75 if in_crouch else 1.0), W.sarsinti)
 	if g.mag == 0:
@@ -757,7 +760,7 @@ func _on_step() -> void:
 		return
 	var v := velocity if local else _vel_net
 	var sp := Vector2(v.x, v.z).length()
-	Sfx.step(rig.position, -9.0 if mine else (3.0 if sp > 4.4 else -4.0))
+	Sfx.step(rig.position, -9.0 if mine else (3.0 if sp > 5.2 else -4.0))
 
 
 # --------------------------------------------------------------------- ağ ---
