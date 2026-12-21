@@ -158,7 +158,7 @@ func _ready() -> void:
 	ok("E bulunan yetenek", a.has_eff("sessiz") and a.ab2 == "")
 	a.hp = 50
 	await tap(KEY_F)
-	ok("F can yeniliyor", a.heal_t > 0.0, a.heal_t)
+	ok("F can yeniliyor", a.heal_t > 0.0, [a.heal_t, a.hp, a.heals, a.cur, a.reload_t, a._press, a.in_fire, a.mode, a.alive])
 	key(KEY_C, true)
 	await sec(0.2)
 	ok("C çömelme", a.in_crouch)
