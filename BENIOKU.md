@@ -17,7 +17,11 @@ Tarayıcıda ve masaüstünde aynı odada oynanır. Üst klasördeki `TASARIM.md
 `web/` klasörü tek başına çalışan sitedir: `node sunucu.js` hem oyunun sayfasını verir hem odaları taşır,
 ek paket istemez. `render.yaml` Render içindir; depo bağlanınca GitHub'a her gönderimde site yenilenir.
 
-Yayın iki parçadır, ikisi de GitHub'daki depoyu izler: sayfa Vercel'de (`vercel.json`), odalar Render'da (`render.yaml`).
+Yayın iki parçadır:
+- Sayfa: https://kapan-dun.vercel.app (Vercel, `vercel.json`). GitHub'a her gönderimde kendiliğinden yenilenir.
+- Odalar: https://kapan.onrender.com (Render, `render.yaml`). Depoya bağlı değil; `web/sunucu.js` değişirse
+  Render panelinde "Manual Deploy" gerekir. Ücretsiz planda 15 dakika boş kalınca uyur, ilk açılış yavaştır.
+
 Render adresi değişirse `web/site/oda-sunucusu.js` içindeki `RENDER` satırını güncelle. Vercel odaları taşıyamaz:
 ücretsiz planda WebSocket en çok 5 dakika açık kalır ve bir odanın oyuncuları ayrı kopyalara düşebilir.
 
