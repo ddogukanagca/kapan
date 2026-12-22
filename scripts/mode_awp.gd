@@ -1,5 +1,5 @@
 extends "res://scripts/mode_takim.gd"
-## Yalnız keskin nişancı, tur tur (kurallar MODLAR.md'de). Ölen turun sonunu bekler, tur bitince herkes doğar.
+## Yalnız keskin nişancı, tur tur (kurallar BENIOKU.md'de). Ölen turun sonunu bekler, tur bitince herkes doğar.
 ## "awp": Mavi - Kırmızı. "awptek": herkes tek başına; her oyuncunun takımı kendi numarasıdır.
 
 var tekp := {}                   # herkes tek: slot -> kazandığı tur

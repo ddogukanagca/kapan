@@ -1,5 +1,5 @@
 extends "res://scripts/world.gd"
-## Modların elle tasarlanmış haritaları (MODLAR.md). Klasik haritanın parçalarını kullanır:
+## Modların elle tasarlanmış haritaları (BENIOKU.md). Klasik haritanın parçalarını kullanır:
 ## evler, arazi, eşya, ağaç. Harita her maçta aynıdır, oyuncular öğrenebilsin.
 ## Takım haritaları x ekseninde aynalıdır (sol = Mavi, sağ = Kırmızı): iki taraf birebir eşittir.
 

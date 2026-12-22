@@ -118,7 +118,7 @@ const ZONES := [
 ]
 const AIRDROPS := [75.0, 160.0, 240.0]
 
-## Oyun modları (lobide seçilir). Kurallar MODLAR.md'de.
+## Oyun modları (lobide seçilir). Kurallar BENIOKU.md'de.
 const MODES := ["klasik", "salgin", "patates", "bayrak", "kral", "kale", "botlar", "awp", "awptek"]
 const TAKIM_MODLARI := ["bayrak", "kral", "kale", "botlar", "awp", "awptek"]
 const MODE_NAMES := {klasik = "Klasik", salgin = "Salgın", patates = "Sıcak Patates", bayrak = "Bayrak kapmaca",

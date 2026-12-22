@@ -1,5 +1,5 @@
 extends Node
-## Kovalamaca modları: Salgın ve Sıcak Patates (kurallar MODLAR.md'de).
+## Kovalamaca modları: Salgın ve Sıcak Patates (kurallar BENIOKU.md'de).
 ## Kurallar oda sahibinde yürür; herkes s_ mesajlarıyla aynı durumu tutar.
 ## Kovalayan: Salgın'da enfekte, Sıcak Patates'te bombacı.
 

@@ -1,5 +1,5 @@
 extends Node
-## Takım modları: Bayrak kapmaca, Kral koruma, Kale kuşatması, Botlara karşı (kurallar MODLAR.md'de).
+## Takım modları: Bayrak kapmaca, Kral koruma, Kale kuşatması, Botlara karşı (kurallar BENIOKU.md'de).
 ## Kurallar oda sahibinde yürür; herkes s_ mesajlarıyla aynı durumu tutar. 0 = Mavi, 1 = Kırmızı.
 
 const Db := preload("res://scripts/db.gd")
