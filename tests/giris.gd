@@ -113,11 +113,17 @@ func _ready() -> void:
 	a.position.y = g.world.height(a.position.x, a.position.z) + 0.5
 	await sec(0.6)
 	var y0: float = g.cam_ctl.yaw
-	var mm := InputEventMouseMotion.new()
-	mm.screen_relative = Vector2(200, 0)
-	mm.relative = Vector2(200, 0)
-	Input.parse_input_event(mm)
+	# hızlı çevirme: gerçek farede olduğu gibi art arda büyüyen adımlar
+	for px in [40, 150, 260, 200, 60]:
+		var mm := InputEventMouseMotion.new()
+		mm.screen_relative = Vector2(px, 0)
+		mm.relative = Vector2(px, 0)
+		Input.parse_input_event(mm)
+		await get_tree().process_frame
 	await sec(0.1)
+	ok("hızlı çevirme yutulmuyor", absf(wrapf(g.cam_ctl.yaw - y0 + 710 * 0.0024 * Ayar.fare, -PI, PI)) < 0.5, wrapf(g.cam_ctl.yaw - y0, -PI, PI))
+	g.cam_ctl._fare_son = Vector2.ZERO
+	ok("tek sıçrama yutuluyor", g.cam_ctl._sahte(Vector2(900, 0)) and g.cam_ctl._sahte(Vector2(-900, 0)) and not g.cam_ctl._sahte(Vector2(5, 0)))
 	print("durum: canli %s evre %d donuk %s duraklatma %s fare %d odak %s" % [a.alive, g.phase, a.frozen, g.cam_ctl.paused, Input.mouse_mode, get_window().has_focus()])
 	ok("fare kamerayı çeviriyor", absf(wrapf(g.cam_ctl.yaw - y0, -PI, PI)) > 0.3)
 	a.ab_cd = 0.0

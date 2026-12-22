@@ -66,16 +66,22 @@ Adaya düşüş, ortadaki karakter çantaları, herkese yay, silahlar evlerde, d
 - Yeniden doğma 12 sn.
 
 ## [x] Kral koruma
-- Harita: Taht Vadisi; iki avlu, ortada dört rampalı taş set üstünde taht (iki takıma da önü dönük), çevresinde
-  alçak siperler ve pazar tezgâhları, iki yan koridor.
-- Takımlar eşit değilse eksik takımın kralı kişi başına 250 fazla canla başlar (en çok 2 kişi), tahtta 1,4 kat hızlı sayar.
-- Her takımda rastgele bir kral: taç, 450 can, 100 zırh, yalnız tabanca. Yeri 15 sn'de bir karşı takıma kısa görünür.
-- Tur iki yolla kazanılır: kral ortadaki taht halkasında (6,5 m) toplam 40 sn durur (düşman varken süre işlemez)
-  ya da karşı kral düşürülür.
+(0.6'da baştan yapıldı: turlu ve tek tahtlı eski hali sıkıcı bulundu.)
+- Tur yok, maç kesintisiz: 150 puana ilk ulaşan ya da 8 dakika sonunda önde olan kazanır. Bot maçları 3-5 dakika sürüyor.
+- Üç taht var, aynı anda biri açık (ışık sütunu). 45 saniyede bir yer değiştirir, yenisi 10 saniye önceden haber verilir.
+- Kral açık tahtın halkasında (6,5 m) dururken saniyede 2 puan. Halkada düşman varsa: bizimkiler kalabalıksa 1 puan, değilse çekişmeli.
+  İki kral birden halkadaysa kimse alamaz.
+- Karşı kralı düşürmek +10. Düşen takımın tacı 3 saniye sonra az kral olmuş birine geçer, canı dolar.
+- Kral: 250 + rakip başına 40 can (5'e 5'te 450), en az 50 zırh, kendi seti. Eksik takımın kralına kişi başına 150 can daha (en çok 2 kişi).
+- İki kral da herkese sürekli görünür, saklanmak işe yaramaz.
 - Kralın 12 m yakınındakiler saniyede 4 can iyileşir, %15 fazla vurur.
-- Kral Q Kalkan: 14 m içindeki takım 5 sn yarı hasar alır (22 sn bekleme). E Çağrı: ölenler hemen yanında doğar (40 sn).
-- Kral yaşarken takım arkadaşları 10 sn'de kralın yanında doğar.
-- Tur en çok 4 dk, sona doğru alan daralır. 3 turdan 2'sini alan kazanır; her tur kral değişir.
+- Kral Q Kalkan: 14 m içindeki takım 5 sn yarı hasar alır (22 sn bekleme). E Çağrı: ölenler hemen yanında doğar (45 sn).
+- Herkes 7 saniyede kendi üssünde doğar.
+- Üç harita, lobide seçilir ya da rastgele gelir; hepsi doğu-batı aynalı:
+  - Kanyon: nehir, üç kara geçidi, iki asma köprü. Nehirden yavaş ama gizli geçilir.
+  - Tapınak: üç katlı piramit, tepede taht. Rüzgâr taşları ikinci kata fırlatır. İki yanda harabeler.
+  - Saray: sütunlu taht salonu, üstünden atlanan çit bahçesi, havuzlu avlu.
+- Ölçüm: eşit takımlarla 42 bot maçı, 22 Mavi / 20 Kırmızı.
 
 ## [x] Kale kuşatması
 - Harita: tepede surlu köy; ana kapı, iki yan gedik, iki köşe yıkığı.

@@ -32,7 +32,14 @@ var _ilk := -1
 # kral
 var krallar := [-1, -1]
 var tur_kill := [0, 0]
-var taht := [0.0, 0.0]           # kralın orta tahtta geçirdiği süre
+var aktif := 0                   # puan veren taht
+var sonraki := 0
+var degis := INF                 # tahtın yer değiştireceği an
+var _pf := [0.0, 0.0]            # sunucu: küsuratlı puan
+var _tac_t := [0.0, 0.0]         # düşen tacın yeniden takılacağı an
+var _isik: MeshInstance3D
+var _uyari := false
+var _firla_t := {}
 var tahtta := -1                 # şu an tahtı işleten takım (-1 yok, 2 çekişmeli)
 var kalkan := {}                 # slot -> kral kalkanının bitişi
 var kral_hazir := {}             # slot -> [kalkan, çağrı] hazır olacağı an
@@ -75,7 +82,12 @@ func setup(g: Node, k: String, seed_: int) -> void:
 			bayrak.append({d = 0, kim = -1, p = _yer3(yer.bayrak[tm]), don = 0.0, n = n})
 			n.position = bayrak[tm].p + Vector3(0, 0.3, 0)
 	elif kind == "kral":
-		_halka = _yerdeki_halka(center, K.taht_r)
+		_halka = _yerdeki_halka(yer.taht[0], K.taht_r)
+		_isik = game.fx.beam(Color("ffc93c"), 60.0, 0.8)
+		game.add_child(_isik)
+		_isik.position = _yer3(yer.taht[0]) + Vector3(0, 30, 0)
+		for p: Vector2 in yer.get("firlat", []):
+			_ruzgar_tasi(p)
 	elif kind == "kale":
 		_halka = _yerdeki_halka(yer.sancak, yer.sancak_r)
 		var n := _bayrak_dugum(0)
@@ -91,7 +103,7 @@ func hazirla() -> void:
 		_isaretle(f)
 		_donat(f)
 	if kind == "kral":
-		game.hud.msg("Kralını ortadaki tahta götür ya da karşı kralı düşür.", Ayar.C_TEXT)
+		game.hud.msg("Kralın ışıklı tahtta dursun, puan toplayın. Karşı kralı düşürmek +%d." % int(K.odul), Ayar.C_TEXT)
 
 
 func _yer3(p: Vector2) -> Vector3:
@@ -198,10 +210,7 @@ func _isaretle(f: Node) -> void:
 		f.tag.modulate = c.lightened(0.35)
 		f.tag.visible = f.takim == game.me.takim
 	if krallar[f.takim] == f.slot:
-		for i in 5:
-			var a := TAU * i / 5.0
-			_kutu(f.rig.head, Vector3(cos(a) * 0.17, 0.62, sin(a) * 0.17), Vector3(0.08, 0.2, 0.08), Color("ffc93c"), 0.6)
-		_kutu(f.rig.head, Vector3(0, 0.55, 0), Vector3(0.42, 0.08, 0.42), Color("ffc93c"), 0.6)
+		_tac_tak(f)
 
 
 # ---------------------------------------------------------------- donanım ---
@@ -215,17 +224,13 @@ func _donat(f: Node) -> void:
 		else:
 			it = Db.BOTLAR_ILK
 			f.armor = 25.0
-	elif krallar[f.takim] == f.slot:
-		it = Db.KRAL_SET
-		# eksik takımın kralı daha dayanıklıdır (bir kişi eksikse 700 can)
-		f.max_hp = K.kral_can + K.kral_eksik * clampi(takim(1 - f.takim).size() - takim(f.takim).size(), 0, 2)
-		f.hp = f.max_hp
-		f.armor = K.kral_zirh
 	else:
 		it = Db.SETLER[setler.get(f.slot, 0)].esya
 		f.armor = Db.SET_ZIRH * (2.0 if eksik(f.takim) else 1.0)
 		if kind == "kale" and f.takim == savunan():
 			f.armor = K.savunan_zirh
+		if kral_mi(f):
+			_kral_can(f)
 	if f.local:
 		f.guns = [null, null]
 		f.gren = {el = 0, molotof = 0, sisb = 0}
@@ -249,7 +254,7 @@ func s_set(slot: int, i: int) -> void:
 	setler[slot] = i
 	var f: Node = game.by_slot[slot]
 	# başlamadan önce seçen hemen kuşanır
-	if f.alive and (f.frozen or hazirlik()) and krallar[f.takim] != slot:
+	if f.alive and (f.frozen or hazirlik()):
 		_donat(f)
 
 
@@ -278,18 +283,16 @@ func _tur_baslat(i: int, t0: float) -> void:
 	var kr := [-1, -1]
 	if kind == "kral":
 		for tm in 2:
-			# her tur başka biri: önce kral olmamışlar
 			var l := takim(tm)
-			var y: Array = l.filter(func(f): return not f.has_meta("kral_oldu"))
-			if y.is_empty():
-				y = l
-			var f: Node = y[_rng.randi() % y.size()]
-			f.set_meta("kral_oldu", true)
+			var f: Node = l[_rng.randi() % l.size()]
+			f.set_meta("kral_oldu", 1)
 			kr[tm] = f.slot
 	var h := ceili(takim(1 - i % 2).size() * K.get("hak", 0.0))
 	if kind == "botlar":
 		h = K.can + takim(0).size()
 	Net.to_all("s_md", ["s_tur", [i, kr, t0, h, _rng.randi()]])
+	if kind == "kral":
+		Net.to_all("s_md", ["s_yer", [0, 1 + _rng.randi() % 2, t0 + K.yer_sure]])
 
 
 func s_tur(i: int, kr: Array, t0: float, h: int, sd: int) -> void:
@@ -301,7 +304,6 @@ func s_tur(i: int, kr: Array, t0: float, h: int, sd: int) -> void:
 	ilerleme = 0.0
 	halka = [0, 0]
 	tur_kill = [0, 0]
-	taht = [0.0, 0.0]
 	tahtta = -1
 	kalkan = {}
 	kral_hazir = {}
@@ -314,8 +316,6 @@ func s_tur(i: int, kr: Array, t0: float, h: int, sd: int) -> void:
 		game.s_wall_gone(id)
 	var L: float = game.world.limit
 	game.s_zone(-1, center, L, center, L, 1e9, 1e9, 0.0)
-	if kind == "kral":
-		game.s_zone(0, center, L, center, K.alan_son, bas + K.alan_bas, bas + K.sure - 20.0, K.alan_hasar)
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
 	var c := [0, 0]
@@ -344,7 +344,7 @@ func s_tur(i: int, kr: Array, t0: float, h: int, sd: int) -> void:
 	game.cam_ctl.target = me
 	game.cam_ctl.jump_to(me.yaw)
 	if kind == "kral":
-		game.hud.big("TUR %d" % (tur + 1), 1.4)
+		game.hud.big(Db.KRAL_HARITA[game.world.harita].ad.to_upper(), 1.6)
 		for tm in 2:
 			var f: Node = game.by_slot[krallar[tm]]
 			game.hud.msg("%s kralı: %s" % [AD[tm], f.ad + (" (sen!)" if f == me else "")], RENK[tm].lightened(0.2))
@@ -367,10 +367,13 @@ func oldu(f: Node, o: Node, how: String) -> void:
 			w = K.dogma
 		"kral":
 			if krallar[f.takim] == f.slot:
-				if o:
-					Net.to_all("s_md", ["s_puan", [o.slot, 1]])
-				_kral_turu(1 - f.takim, "kral")
-				return
+				var vur: int = o.slot if o and o != f else -1
+				if vur >= 0:
+					_pf[1 - f.takim] += K.odul
+				Net.to_all("s_md", ["s_dustu", [f.takim, vur, [mini(int(_pf[0]), K.hedef), mini(int(_pf[1]), K.hedef)]]])
+				_kral_bitti()
+				if game.over:
+					return
 			w = K.dogma
 		"kale":
 			if f.takim == savunan():
@@ -474,9 +477,9 @@ func server(dt: float) -> void:
 	call("_srv_" + kind, t, step)
 
 
-func _dogur(f: Node) -> void:
+func _dogur(f: Node, yaninda: bool = false) -> void:
 	var l: Array = _yerler(f.takim)
-	if kind == "kral" and krallar[f.takim] >= 0:
+	if yaninda and krallar[f.takim] >= 0:
 		var kf: Node = game.by_slot[krallar[f.takim]]
 		if kf.alive:
 			l = []
@@ -553,6 +556,13 @@ func _physics_process(_dt: float) -> void:
 			if f.local and f.alive and f.takim != savunan() and f.position.z < K.kamp_z:
 				f.position.z = K.kamp_z
 				f.velocity.z = 0.0
+	if kind == "kral":
+		_firlat()
+		# sıradaki tahtın haberi
+		if not _uyari and not bitti and t > degis - K.yer_uyari:
+			_uyari = true
+			game.hud.msg("%d saniye sonra taht: %s" % [int(K.yer_uyari), taht_ad(sonraki)], Color("ffc93c"))
+			Sfx.ui("uyari", -8.0, 1.2)
 	# taşınan bayrak
 	for tm in bayrak.size():
 		var b: Dictionary = bayrak[tm]
@@ -657,90 +667,193 @@ func s_skor(slot: int, tm: int) -> void:
 # ------------------------------------------------------------------- kral ---
 
 func _srv_kral(t: float, step: float) -> void:
-	if bitti:
+	if bitti or t < bas:
 		return
 	_hp_t += step
 	if _hp_t >= 1.0:
 		_hp_t = 0.0
-		_alan_hasari()
 		# kralın yanındakiler yavaş yavaş iyileşir
 		for f in game.fighters:
 			if f.alive and f.hp < f.max_hp and kral_yaninda(f):
 				f.hp = minf(f.hp + (K.kral_iyi if kral_mi(f) else K.aura_can), f.max_hp)
 				Net.to_all("s_hp", [f.slot, f.hp, f.armor, -1, 0.0, false, "sifa"])
-	if bitti:
-		return
-	# orta taht: kral halkadayken ve düşman yokken süre işler
-	var n := [0, 0]
-	for f in game.fighters:
-		if f.alive and Vector2(f.global_position.x, f.global_position.z).distance_to(center) < K.taht_r:
-			n[f.takim] += 1
-	var kim := -1
+	# düşen tacı sıradaki takar: önce az kral olmuşlar
 	for tm in 2:
-		var kf: Node = game.by_slot[krallar[tm]]
-		if kf.alive and Vector2(kf.global_position.x, kf.global_position.z).distance_to(center) < K.taht_r:
-			kim = tm if n[1 - tm] == 0 else 2
-	var y: Array = taht.duplicate()
-	if kim in [0, 1]:
-		# eksik takımın kralı tahtta daha çabuk kazanır
-		y[kim] = minf(y[kim] + step * (1.4 if eksik(kim) else 1.0), K.taht_sure)
-	if kim != tahtta or y != taht:
-		Net.to_all("s_md", ["s_taht", [y, kim]])
-	if kim in [0, 1] and taht[kim] >= K.taht_sure:
-		_kral_turu(kim, "taht")
-		return
-	if not bitti and t >= bas + K.sure:
-		# süre bitti: canı daha dolu olan kral kazanır, eşitse çok vuran
-		var h: Array = krallar.map(func(s): return game.by_slot[s].hp / game.by_slot[s].max_hp)
-		var w := 0 if h[0] > h[1] else 1
-		if absf(h[0] - h[1]) < 0.003:
-			w = 0 if tur_kill[0] >= tur_kill[1] else 1
-		_kral_turu(w, "sure")
-
-
-func _alan_hasari() -> void:
-	var z: Array = game.zone_now()
+		if krallar[tm] < 0 and t >= _tac_t[tm]:
+			var l: Array = takim(tm, true)
+			if not l.is_empty():
+				l.shuffle()
+				l.sort_custom(func(a, b): return a.get_meta("kral_oldu", 0) < b.get_meta("kral_oldu", 0))
+				l[0].set_meta("kral_oldu", l[0].get_meta("kral_oldu", 0) + 1)
+				Net.to_all("s_md", ["s_tac", [tm, l[0].slot]])
+	# taht yer değiştirir
+	if t >= degis:
+		var sira: Array = [0, 1, 2].filter(func(i): return i != sonraki)
+		Net.to_all("s_md", ["s_yer", [sonraki, sira[_rng.randi() % 2], degis + K.yer_sure]])
+	# puan: kral açık tahtın halkasındayken işler
+	var c: Vector2 = yer.taht[aktif]
+	var n := [0, 0]
+	var kr := [false, false]
 	for f in game.fighters:
-		if f.alive and Vector2(f.global_position.x, f.global_position.z).distance_to(z[0]) > z[1] + 0.5:
-			game._hurt(f, game.zone.dmg, -1, "alan", false, true)
+		if f.alive and halkada(f, c):
+			n[f.takim] += 1
+			if kral_mi(f):
+				kr[f.takim] = true
+	var kim := -1
+	if kr[0] and kr[1]:
+		kim = 2
+	else:
+		for tm in 2:
+			if kr[tm]:
+				if n[1 - tm] == 0:
+					kim = tm
+					_pf[tm] += K.taht_puan * step
+				elif n[tm] > n[1 - tm]:
+					kim = tm
+					_pf[tm] += K.cekisme_puan * step
+				else:
+					kim = 2
+	var y := [mini(int(_pf[0]), K.hedef), mini(int(_pf[1]), K.hedef)]
+	if kim != tahtta or y != puan:
+		Net.to_all("s_md", ["s_taht", [y, kim]])
+	_kral_bitti()
 
 
-func _kral_turu(w: int, how: String) -> void:
+func _kral_bitti() -> void:
 	if bitti or game.over:
 		return
-	Net.to_all("s_md", ["s_tur_bitti", [w, how, 0.0]])
-	if puan[w] >= K.hedef:
+	for tm in 2:
+		if puan[tm] >= K.hedef:
+			_bitir(tm)
+			return
+	if game.t >= bas + K.sure:
+		var w := -1
+		if puan[0] != puan[1]:
+			w = 0 if puan[0] > puan[1] else 1
+		elif tur_kill[0] != tur_kill[1]:
+			w = 0 if tur_kill[0] > tur_kill[1] else 1
 		_bitir(w)
-	else:
-		_next = game.t + 4.0
+
+
+func halkada(f: Node, c: Vector2) -> bool:
+	return Vector2(f.global_position.x, f.global_position.z).distance_to(c) < K.taht_r and absf(f.global_position.y - game.world.height(c.x, c.y)) < 3.0
+
+
+func s_taht(y: Array, kim: int) -> void:
+	if kim != tahtta and kim in [0, 1]:
+		game.hud.msg("%s kralı tahtta, puan topluyor!" % AD[kim], RENK[kim].lightened(0.2))
+		Sfx.ui("uyari", -6.0)
+	puan = y
+	tahtta = kim
+	_halka.material_override = A.color(RENK[kim] if kim in [0, 1] else (Color("ffc04a") if kim == 2 else Color("f3ead2")), 0.9)
+
+
+## Açık taht, sıradaki taht ve değişme anı.
+func s_yer(a: int, b: int, tt: float) -> void:
+	var ilk := degis == INF
+	aktif = a
+	sonraki = b
+	degis = tt
+	var p := _yer3(yer.taht[a])
+	_halka.position = p
+	_isik.position = Vector3(p.x, p.y + 30.0, p.z)
+	_uyari = false
+	if not ilk:
+		game.hud.big(taht_ad(a).to_upper(), 1.6)
+		game.hud.msg("Açık taht değişti. Kral oraya!", Color("ffc93c"))
+		game.fx.ring(p, K.taht_r, true)
+	if game.log_on:
+		print("%.1f TAHT %d sonra %d skor %s" % [game.t, a, b, str(puan)])
+
+
+func taht_ad(i: int) -> String:
+	return Db.KRAL_HARITA[game.world.harita].taht[i]
+
+
+## Kral düştü: vuran takım puan alır, taç kısa süre sonra başkasına geçer.
+func s_dustu(tm: int, o: int, y: Array) -> void:
+	puan = y
+	krallar[tm] = -1
+	_tac_t[tm] = game.t + K.tac_sure
+	var kim: Node = game.by_slot.get(o)
+	if kim:
+		ozel[o] = ozel.get(o, 0) + 1
+		game.hud.big("%s KRALI DÜŞTÜ  +%d" % [AD[tm].to_upper(), int(K.odul)], 1.8)
+		game.hud.msg("%s kralı düşürdü!" % kim.ad, RENK[1 - tm].lightened(0.2))
+	Sfx.ui("kazandin", -8.0, 1.2 if tm != game.me.takim else 0.8)
+	if game.log_on:
+		print("%.1f KRAL DUSTU %s skor %s" % [game.t, AD[tm], str(puan)])
+
+
+func s_tac(tm: int, slot: int) -> void:
+	krallar[tm] = slot
+	var f: Node = game.by_slot[slot]
+	kral_hazir.erase(slot)
+	_tac_tak(f)
+	_kral_can(f)
+	game.fx.ring(f.global_position, 1.6, true)
+	_bot.erase(slot)
+	if f == game.me:
+		game.hud.big("TAÇ SENDE!", 1.8)
+		Sfx.ui("yaris_iyi", -3.0, 1.2)
+	game.hud.msg("%s kralı: %s" % [AD[tm], f.ad + (" (sen!)" if f == game.me else "")], RENK[tm].lightened(0.2))
+	if game.log_on:
+		print("%.1f TAC %s %s" % [game.t, AD[tm], f.ad])
+
+
+## Kralın canı karşı takımın kalabalığına göre: 5 kişiye karşı 450. Eksik takımınki daha çok.
+func _kral_can(f: Node) -> void:
+	var ben: int = takim(f.takim).size()
+	var on: int = takim(1 - f.takim).size()
+	f.max_hp = K.kral_can + K.kral_can_kisi * on + K.kral_eksik * clampi(on - ben, 0, 2)
+	f.hp = f.max_hp
+	f.armor = maxf(f.armor, K.kral_zirh)
+
+
+func _tac_tak(f: Node) -> void:
+	for i in 5:
+		var a := TAU * i / 5.0
+		_kutu(f.rig.head, Vector3(cos(a) * 0.17, 0.62, sin(a) * 0.17), Vector3(0.08, 0.2, 0.08), Color("ffc93c"), 0.6)
+	_kutu(f.rig.head, Vector3(0, 0.55, 0), Vector3(0.42, 0.08, 0.42), Color("ffc93c"), 0.6)
+
+
+## Yerdeki rüzgâr taşı: üstüne basanı havaya fırlatır.
+func _ruzgar_tasi(p: Vector2) -> void:
+	var n := Node3D.new()
+	game.add_child(n)
+	n.position = _yer3(p) - Vector3(0, 0.1, 0)
+	_kutu(n, Vector3(0, 0.03, 0), Vector3(2.3, 0.16, 2.3), Color("8f98a3"))
+	_kutu(n, Vector3(0, 0.09, 0), Vector3(1.7, 0.12, 1.7), Color("7fe0ff"), 0.9)
+	var h: Node3D = game.fx.beam(Color("7fe0ff"), 7.0, 0.95)
+	n.add_child(h)
+
+
+func _firlat() -> void:
+	for f in game.fighters:
+		if not f.local or f.is_bot or not f.alive or f.frozen or f.mode != Rig.Mode.GROUND or not f.is_on_floor() or game.t < _firla_t.get(f.slot, 0.0):
+			continue
+		for p: Vector2 in yer.get("firlat", []):
+			if _yakin(f.global_position, _yer3(p), 1.15):
+				_firla_t[f.slot] = game.t + 0.6
+				f.velocity.y = K.firlat
+				f.position.y += 0.05
+				f._was_floor = false
+				f.rig.squash(-0.4)
+				Sfx.at("atilma", f.global_position, 0.0, 0.6)
 
 
 func s_tur_bitti(w: int, how: String, deger: float) -> void:
 	bitti = true
 	dogus = {}
-	if kind == "kral":
-		puan[w] += 1
-		game.hud.big("%s TURU ALDI" % AD[w].to_upper(), 2.4)
-		game.hud.msg({kral = "Kral düştü!", taht = "Kral tahta oturdu!"}.get(how, "Süre doldu."), Ayar.C_TEXT)
-	else:
-		var s := 1 - savunan()
-		kayit.append([s, how == "alindi", deger, ilerleme])
-		if how == "alindi":
-			puan[s] += 1
-		game.hud.big("KALE DÜŞTÜ!" if how == "alindi" else "KALE DAYANDI!", 2.4)
-		game.hud.msg("%s: %s" % [AD[s], "%d saniyede aldı" % int(deger) if how == "alindi" else "ilerleme yüzde %d" % int(ilerleme / K.alma * 100.0)], RENK[s].lightened(0.2))
+	var s := 1 - savunan()
+	kayit.append([s, how == "alindi", deger, ilerleme])
+	if how == "alindi":
+		puan[s] += 1
+	game.hud.big("KALE DÜŞTÜ!" if how == "alindi" else "KALE DAYANDI!", 2.4)
+	game.hud.msg("%s: %s" % [AD[s], "%d saniyede aldı" % int(deger) if how == "alindi" else "ilerleme yüzde %d" % int(ilerleme / K.alma * 100.0)], RENK[s].lightened(0.2))
 	Sfx.ui("kazandin", -6.0, 1.0)
 	if game.log_on:
 		print("%.1f TUR BITTI %s %s %.0f ilerleme %.0f skor %s kill %s duvar %d" % [game.t, AD[w], how, deger, ilerleme, str(puan), str(tur_kill), game.walls.size()])
-
-
-func s_taht(y: Array, kim: int) -> void:
-	if kim != tahtta and kim in [0, 1]:
-		game.hud.msg("%s kralı tahtta!" % AD[kim], RENK[kim].lightened(0.2))
-		Sfx.ui("uyari", -6.0)
-	taht = y
-	tahtta = kim
-	_halka.material_override = A.color(RENK[kim] if kim in [0, 1] else (Color("ffc04a") if kim == 2 else Color("f3ead2")), 0.9)
 
 
 func kral_mi(f: Node) -> bool:
@@ -782,7 +895,7 @@ func c_kral(slot: int, i: int) -> void:
 	Net.to_all("s_md", ["s_kral", [slot, i, l]])
 	if i == 1:
 		for s in l:
-			_dogur(game.by_slot[s])
+			_dogur(game.by_slot[s], true)
 
 
 func s_kral(slot: int, i: int, l: Array) -> void:
@@ -820,11 +933,6 @@ func kral_ekran(h: Node, S: Vector2) -> void:
 			h.draw.draw_rect(Rect2(x, y + 49, 46.0 * (1.0 - kal / bk[i]), 2), Color(1, 1, 1, 0.6))
 		h._t(Vector2(x + 23, y + 70), "%s %s" % [Ayar.key_name(["yetenek", "yetenek2", "iyiles"][i]), ["Kalkan", "Çağrı", "Can"][i]], 14, Color(1, 1, 1, 0.8), 1)
 		x += 78.0
-
-
-## Kralın yeri karşı takıma aralıklarla kısa süre görünür.
-func kral_gorunur() -> bool:
-	return fmod(maxf(game.t - bas, 0.0), K.goster) < K.goster_sure and game.t > bas + 1.0
 
 
 # ------------------------------------------------------------------- kale ---
@@ -1091,6 +1199,12 @@ func bot_kos(f: Node) -> float:
 			return 5.0
 		var no: int = _bot.get(f.slot, {no = 1}).no
 		return 20.0 if no % 3 == 0 else INF
+	if kind == "kral":
+		var c: Vector2 = yer.taht[aktif]
+		var u := Vector2(f.position.x, f.position.z).distance_to(c)
+		if kral_mi(f):
+			return INF if u < K.taht_r - 1.0 else 11.0
+		return 16.0 if u > 24.0 else INF
 	if kind == "kale" and f.takim != savunan() and not hazirlik():
 		var d := Vector2(f.position.x, f.position.z).distance_to(yer.sancak)
 		return 5.0 if d < 17.0 and d > yer.sancak_r - 1.5 else INF
@@ -1104,7 +1218,7 @@ func bot_ilerle(f: Node) -> bool:
 		"bayrak":
 			return no % 3 != 1
 		"kral":
-			return krallar[f.takim] != f.slot and no % 5 >= 2
+			return Vector2(f.position.x, f.position.z).distance_to(yer.taht[aktif]) > K.taht_r - 1.5
 		"kale":
 			return f.takim != savunan()
 		"botlar":
@@ -1127,8 +1241,6 @@ func _yol_sec(f: Node) -> Array:
 	match kind:
 		"bayrak":
 			return [[Vector2(20 * s, 3), Vector2(-20 * s, -3)], [Vector2(42 * s, -28), Vector2(0, -31), Vector2(-42 * s, -28)], [Vector2(46 * s, 33), Vector2(0, 35), Vector2(-46 * s, 33)]][k].duplicate()
-		"kral":
-			return [[Vector2(18 * s, 3), Vector2(-18 * s, -3)], [Vector2(24 * s, -27), Vector2(-24 * s, -27)], [Vector2(24 * s, 27), Vector2(-24 * s, 27)]][k].duplicate()
 		"kale":
 			return [[Vector2(0, 10), Vector2(0, -6)], [Vector2(-42, 14), Vector2(-34, -16.5)], [Vector2(42, 14), Vector2(34, -16.5)]][k].duplicate()
 	return []
@@ -1171,30 +1283,26 @@ func _bot_bayrak(f: Node, B: Dictionary) -> Variant:
 
 func _bot_kral(f: Node, B: Dictionary) -> Variant:
 	var tm: int = f.takim
-	var bk: Node = game.by_slot[krallar[tm]]
-	var dk: Node = game.by_slot[krallar[1 - tm]]
-	var z: Array = game.zone_next() if game.t > bas + K.alan_bas - 8.0 else [center, game.world.limit]
+	var bk: Node = game.by_slot.get(krallar[tm])
+	var dk: Node = game.by_slot.get(krallar[1 - tm])
+	# taht değişmek üzereyse yarısı erkenden yeni yere gider
+	var git: int = sonraki if degis - game.t < (6.0 if kral_mi(f) else (9.0 if B.no % 2 == 0 else 2.0)) else aktif
+	var c: Vector2 = yer.taht[git]
 	if f == bk:
-		# yanında yeterince koruma varken tahta yürür, güçlerini kullanır
-		var yakin: int = takim(tm, true).filter(func(o): return o != f and o.global_position.distance_to(f.global_position) < 16.0).size()
-		var dusman: int = takim(1 - tm, true).filter(func(o): return o.global_position.distance_to(f.global_position) < 26.0).size()
-		if dusman > 0 and (f.hp < f.max_hp * 0.85 or yakin >= 2):
+		var dusman: int = takim(1 - tm, true).filter(func(o): return o.global_position.distance_to(f.global_position) < 24.0).size()
+		if dusman > 0 and f.hp < f.max_hp * 0.85:
 			kral_yetenek(f, false)
 		if dogus.keys().filter(func(s): return game.by_slot[s].takim == tm).size() >= 2:
 			kral_yetenek(f, true)
-		var p: Vector2 = yer.kral[tm]
-		if game.t > bas + 30.0 and f.hp > f.max_hp * 0.5 and yakin + 1 >= dusman and (yakin >= clampi(takim(tm).size() - 2, 1, 3) or Vector2(f.position.x, f.position.z).distance_to(center) < 14.0):
-			return _cevre(center, 4.2, B)
-		if p.distance_to(z[0]) > z[1] - 3.0:
-			p = z[0] + (p - z[0]).normalized() * maxf(z[1] * 0.6, 3.0)
-		return _cevre(p, 3.0, B)
-	if (B.no % 5 < 3 or taht[1 - tm] > K.taht_sure * 0.6) and bk.alive and tahtta != 1 - tm:
-		return _cevre(Vector2(bk.global_position.x, bk.global_position.z), 6.0, B)
-	if tahtta == 1 - tm:
-		return _cevre(center, 3.5, B)
-	if not B.has("son") or kral_gorunur():
-		B.son = dk.global_position if kral_gorunur() else _yer3(yer.kral[1 - tm])
-	return _yolda(f, B, B.son)
+		# canı azalan kral kalabalıktan kaçar, üste toparlanır
+		if f.hp < f.max_hp * 0.28 and dusman >= 2:
+			return _cevre(yer.kral[tm], 3.0, B)
+		return _cevre(c, 4.2, B)
+	if dk and dk.alive and B.no % 5 >= 3 and halkada(dk, yer.taht[aktif]):
+		return dk.global_position
+	if bk and bk.alive and B.no % 5 < 2:
+		return _cevre(Vector2(bk.global_position.x, bk.global_position.z), 5.0, B)
+	return _cevre(c, 4.6, B)
 
 
 func _bot_kale(f: Node, B: Dictionary) -> Variant:
@@ -1270,7 +1378,7 @@ func hud_draw(h: Node, S: Vector2) -> void:
 			alt = "%d bayrak kazanır" % K.hedef
 		"kral":
 			ust = _dk(bas + K.sure - t) if t > bas else _dk(K.sure)
-			alt = "Tur %d  •  2 tur alan kazanır" % (tur + 1)
+			alt = "%d puan kazanır" % K.hedef
 		"kale":
 			if hazirlik():
 				ust = _dk(bas + _hazirlik_sure() - t)
@@ -1314,19 +1422,25 @@ func hud_draw(h: Node, S: Vector2) -> void:
 				if krallar[tm] < 0 or krallar[tm] == me.slot:
 					continue
 				var f: Node = game.by_slot[krallar[tm]]
-				if f.alive and (tm == me.takim or kral_gorunur()):
+				if f.alive:
 					_isaret(h, S, f.rig.position + Vector3(0, 2.6, 0), "Kralın" if tm == me.takim else "Karşı kral", Color("ffc93c") if tm == me.takim else RENK[tm])
-			for tm in 2:
-				var w := 150.0
-				var bx := cx - 158 + tm * (316 - w)
-				h.draw.draw_rect(Rect2(bx, 106, w, 9), Color(Ayar.C_BG, 0.6))
-				h.draw.draw_rect(Rect2(bx + (w * (1.0 - taht[tm] / K.taht_sure) if tm == 1 else 0.0), 106, w * taht[tm] / K.taht_sure, 9), RENK[tm])
-			_isaret(h, S, _yer3(center) + Vector3(0, 5.4, 0), "Taht", RENK[tahtta] if tahtta in [0, 1] else Color("ffc93c"))
+			var kal := degis - t
+			_isaret(h, S, _yer3(yer.taht[aktif]) + Vector3(0, 5.4, 0), "TAHT", RENK[tahtta] if tahtta in [0, 1] else Color("ffe9b0"))
+			if kal < K.yer_uyari and kal > 0.0:
+				_isaret(h, S, _yer3(yer.taht[sonraki]) + Vector3(0, 5.4, 0), "Sıradaki taht %d" % ceili(kal), Color("9fb0c0"))
+			var ds := "%s  •  %d sn" % [taht_ad(aktif), maxi(ceili(kal), 0)]
+			if tahtta == 2:
+				ds = "TAHT ÇEKİŞMELİ"
+			elif tahtta in [0, 1]:
+				ds = "%s puan topluyor  •  %d sn" % [AD[tahtta], maxi(ceili(kal), 0)]
+			h._t(Vector2(cx, 120), ds, 17, RENK[tahtta].lightened(0.3) if tahtta in [0, 1] else Ayar.C_GOLD, 1)
 			if me.alive and not bitti:
 				if kral_mi(me):
-					h._t(Vector2(cx, 142), "KRAL SENSİN  •  ortadaki tahtta %d saniye dur" % ceili(K.taht_sure - taht[me.takim]), 21, Color("ffc93c"), 1)
+					h._t(Vector2(cx, 146), "KRAL SENSİN: ışıklı tahtta dur" if not halkada(me, yer.taht[aktif]) else ("Tahttasın, dayan!" if tahtta == me.takim else "Düşmanı halkadan at!"), 21, Color("ffc93c"), 1)
+				elif krallar[me.takim] < 0:
+					h._t(Vector2(cx, 146), "Taç el değiştiriyor", 17, Color("ffe08a"), 1)
 				elif kral_yaninda(me):
-					h._t(Vector2(cx, 142), "Kralın yanındasın: iyileşir, %15 fazla vurursun", 17, Color("ffe08a"), 1)
+					h._t(Vector2(cx, 146), "Kralın yanındasın: iyileşir, %15 fazla vurursun", 17, Color("ffe08a"), 1)
 		"kale":
 			_isaret(h, S, _yer3(yer.sancak) + Vector3(0, 3.6, 0), "Sancak", RENK[savunan()])
 			if me.takim == savunan() and me.alive:
@@ -1340,7 +1454,7 @@ func hud_draw(h: Node, S: Vector2) -> void:
 					_isaret(h, S, f.rig.position + Vector3(0, 2.4, 0), "", RENK[1])
 	if me.alive and t < kor.get(me.slot, 0.0):
 		h._t(Vector2(cx, S.y * 0.5 + 84), "Korumalısın", 18, Color(0.9, 0.95, 1.0), 1)
-	if me.alive and (me.frozen or (hazirlik() and me.takim != savunan())) and game.started and kind != "botlar" and krallar[me.takim] != me.slot:
+	if me.alive and (me.frozen or (hazirlik() and me.takim != savunan())) and game.started and kind != "botlar":
 		_set_sec(h, S, S.y * 0.62)
 
 
@@ -1426,10 +1540,12 @@ func map_draw(map: Control, to: Callable, _p: Vector3, s: Vector2) -> void:
 			for tm in 2:
 				nokta.call(bayrak[tm].p, RENK[tm].lightened(0.25), 5.0, true)
 		"kral":
+			for i in 3:
+				nokta.call(_yer3(yer.taht[i]), Color("ffe9b0") if i == aktif else Color("6f7a78"), 5.0 if i == aktif else 3.0, true)
 			for tm in 2:
 				if krallar[tm] >= 0:
 					var f: Node = game.by_slot[krallar[tm]]
-					if f.alive and (tm == me.takim or kral_gorunur()):
+					if f.alive:
 						nokta.call(f.global_position, Color("ffc93c") if tm == me.takim else RENK[tm], 5.0, true)
 		"kale":
 			nokta.call(_yer3(yer.sancak), RENK[savunan()].lightened(0.2), 5.0, true)

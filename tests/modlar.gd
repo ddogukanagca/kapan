@@ -32,6 +32,8 @@ func _ready() -> void:
 	Net.game_mode = "salgin" if mod == "atlama" else mod
 	Net.bot_ek = {salgin = 6, patates = 6, botlar = 2, atlama = 1}.get(mod, 7)
 	Net.bot_takim = [3, 4]
+	if OS.get_cmdline_user_args().size() > 1:
+		Net.kral_harita = OS.get_cmdline_user_args()[1]
 	Net.match_started.connect(_go)
 	Net.failed.connect(func(m: String) -> void: print("BASARISIZ ", m))
 	if mod == "bayrak":
@@ -83,7 +85,8 @@ func _harita() -> void:
 	var bagli := true
 	var bozuk: Array = []
 	for k in y:
-		if y[k] is Array:
+		# tahtın koltuğu kapalıdır; halkasına _t_kral bakar
+		if y[k] is Array and k != "taht":
 			for q in y[k]:
 				for p in (q if q is Array else [q]):
 					if not g.nav.reachable(Vector3(p.x, 0, p.y), 1.6):
@@ -94,7 +97,7 @@ func _harita() -> void:
 		# aynalı harita: iki tarafın ortaya ve birbirine yolu eşit
 		var a: Array = y.dogma[0]
 		var b: Array = y.dogma[1]
-		var orta := Vector2(0, 11 if mod == "kral" else 17)
+		var orta := Vector2(0, 4.5 if mod == "kral" else 17.0)
 		var fark := 0.0
 		for i in a.size():
 			var f := absf(_uzun(a[i], orta) - _uzun(b[i], orta))
@@ -537,61 +540,111 @@ func _t_bayrak() -> void:
 func _t_kral() -> void:
 	var l: Array = await _ortak()
 	var a: Node = l[0]
+	var T: Array = g.world.yer.taht
+	var KR: Dictionary = Db.TAKIM.kral
 	var k0: Node = g.by_slot[md.krallar[0]]
 	var k1: Node = g.by_slot[md.krallar[1]]
-	ok("iki kral var, 450 canlı, 100 zırhlı", k0.takim == 0 and k1.takim == 1 and k0.max_hp == 450.0 and k1.hp == 450.0 and k1.armor == 100.0)
-	ok("kralda yalnız tabanca", k0.guns[0].id == "tabanca" and k0.guns[1] == null)
-	ok("ötekilerde set var", l[1].guns[1] != null)
-	# kral yanında doğma
+	ok("iki kral var, 4'e 4'te 410 canlı, zırhlı", k0.takim == 0 and k1.takim == 1 and k0.max_hp == 410.0 and k1.hp == 410.0 and k1.armor == 50.0, [k0.max_hp, k1.hp, k1.armor])
+	ok("kral da setini taşıyor", k0.guns[0] != null and k0.guns[1] != null)
+	ok("üç taht var, hepsi tam ortada (iki üsse eşit)", T.size() == 3 and T.all(func(p): return p.x == 0.0))
+	var hepsi := true
+	for t: Vector2 in T:
+		for i in 8:
+			var q := t + Vector2.from_angle(TAU * i / 8.0) * 5.2
+			hepsi = hepsi and g.nav.reachable(Vector3(q.x, 0, q.y), 1.6) and absf(g.world.height(q.x, q.y) - g.world.height(t.x, t.y)) < 2.0
+	ok("halkaların içi yürünebilir", hepsi)
+	var fark := 0.0
+	for t: Vector2 in T:
+		var q := t + Vector2(0, 4.5 if t.y <= 0 else -4.5)
+		fark = maxf(fark, absf(_uzun(g.world.yer.dogma[0][0], q) - _uzun(g.world.yer.dogma[1][0], q)))
+	ok("iki takımın her tahta yolu eşit", fark < 2.0, fark)
+	# üste doğma
 	var d: Node = md.takim(0).filter(func(f): return f != k0)[0]
+	var e: Node = md.takim(1).filter(func(f): return f != k1)[0]
+	var bos: Vector2 = g.world.yer.kral[0]
 	_hazir(d)
-	g._hurt(d, 500.0, k1.slot, "tabanca", false)
-	await sec(10.4)
-	ok("10 saniyede kralın yanında doğdu", d.alive and d.global_position.distance_to(k0.global_position) < 14.0, d.global_position.distance_to(k0.global_position))
+	g._hurt(d, 900.0, k1.slot, "tabanca", false)
+	await sec(7.4)
+	ok("7 saniyede üssünde doğdu", d.alive and d.global_position.x < -30.0, d.global_position)
 	# aura, kalkan, çağrı
+	_place(k0, Vector3(bos.x, 0, bos.y))
 	_hazir(d)
-	_place(d, k0.global_position * Vector3(1, 0, 1) + Vector3(2, 0, 2))
+	_place(d, Vector3(bos.x + 2, 0, bos.y + 2))
 	g._hurt(d, 50.0, k1.slot, "tabanca", false)
 	await sec(3.2)
-	ok("kralın yanında iyileşiyor", d.hp > 50.0 and d.hp < 60.0, d.hp)
+	ok("kralın yanında iyileşiyor", d.hp > 50.0 and d.hp < 65.0, d.hp)
 	md.kral_yetenek(k0, false)
 	_hazir(d)
-	g._hurt(d, 40.0, md.takim(1).filter(func(f): return f != k1)[0].slot, "tufek", false)
+	g._hurt(d, 40.0, e.slot, "tufek", false)
 	ok("kral kalkanı hasarı yarıya indiriyor", d.hp > 74.0 and d.hp < 81.0, d.hp)
-	md.kral_yetenek(k0, false)
 	ok("kalkanın 22 saniye beklemesi var", md.kral_hazir[k0.slot][0] - g.t > 21.0)
 	md.kalkan = {}
+	_place(k0, Vector3(-24, 0, 12))
 	_hazir(d)
 	g._hurt(d, 900.0, k1.slot, "tabanca", false)
 	await sec(0.2)
 	md.kral_yetenek(k0, true)
-	ok("çağrı ölen arkadaşı hemen getiriyor", d.alive and d.global_position.distance_to(k0.global_position) < 14.0)
-	# taht
-	_place(k0, Vector3(4, 0, 4))
-	await sec(2.0)
-	ok("kral tahttayken süre işliyor", md.taht[0] > 1.5 and md.tahtta == 0, md.taht)
-	_place(md.takim(1).filter(func(f): return f != k1)[0], Vector3(-4, 0, -4))
+	ok("çağrı ölen arkadaşı hemen kralın yanına getiriyor", d.alive and d.global_position.distance_to(k0.global_position) < 14.0, d.global_position.distance_to(k0.global_position))
+	# taht puanı
+	var c := Vector3(T[md.aktif].x, 0, T[md.aktif].y)
+	_place(k0, c + Vector3(-4, 0, 3))
+	await sec(3.0)
+	ok("kral tahttayken saniyede 2 puan", md.puan[0] >= 5 and md.puan[0] <= 7 and md.tahtta == 0, md.puan)
+	_place(e, c + Vector3(4, 0, 3))
 	await sec(0.3)
-	var th: float = md.taht[0]
+	var p0: int = md.puan[0]
+	await sec(1.5)
+	ok("bire bir çekişmede puan durur", md.puan[0] == p0 and md.tahtta == 2, md.puan)
+	_place(d, c + Vector3(-4, 0, -3))
+	await sec(2.1)
+	ok("halkada kalabalık olan yarım hızla alır", md.puan[0] - p0 in [1, 2, 3] and md.tahtta == 0, md.puan)
+	_place(d, Vector3(bos.x, 0, bos.y))
+	_place(k0, Vector3(bos.x + 2, 0, bos.y))
+	_place(e, Vector3(-bos.x, 0, bos.y))
+	_place(d, c + Vector3(-4, 0, -3))
 	await sec(1.0)
-	ok("düşman girince duruyor", md.taht[0] - th < 0.2 and md.tahtta == 2, md.taht)
-	_place(k0, Vector3(-43, 0, 3))
+	ok("kralsız takım puan alamaz", md.tahtta == -1, md.tahtta)
+	# kral düşer, taç geçer
+	p0 = md.puan[0]
 	_hazir(k1)
-	g._hurt(k1, 350.0, k0.slot, "tabanca", false)
-	ok("kral 350 hasara dayanıyor", k1.alive, k1.hp)
-	g._hurt(k1, 100.0, k0.slot, "tabanca", false)
-	ok("kral düşünce tur bitti", md.bitti and md.puan == [1, 0], md.puan)
-	await sec(8.6)
-	_sustur()
-	ok("yeni tur, yeni krallar", md.tur == 1 and not md.bitti and not k0.slot in md.krallar and not k1.slot in md.krallar, md.krallar)
-	ok("herkes yeniden doğdu", g.alive_count() == 8)
-	# süre bitince canı çok olan kral
-	var y: Node = g.by_slot[md.krallar[1]]
-	_hazir(y)
-	g._hurt(y, 100.0, k0.slot, "tabanca", false)
-	md.bas = g.t - Db.TAKIM.kral.sure
-	await sec(0.3)
-	ok("süre bitince canı çok kral aldı, 2 turla kazandı", g.over and md.sonuc.w == 0, md.puan)
+	g._hurt(k1, 340.0, k0.slot, "tabanca", false)
+	ok("kral 340 hasara dayanıyor", k1.alive, k1.hp)
+	g._hurt(k1, 200.0, k0.slot, "tabanca", false)
+	ok("kralı düşüren 10 puan aldı, maç sürüyor", md.puan[0] == p0 + 10 and md.krallar[1] == -1 and not g.over, md.puan)
+	await sec(3.4)
+	var y1: Node = g.by_slot.get(md.krallar[1])
+	ok("taç 3 saniyede başkasına geçti, canı doldu", y1 != null and y1 != k1 and y1.alive and y1.hp == 410.0, md.krallar)
+	await sec(4.4)
+	ok("eski kral sıradan oyuncu olarak doğdu", k1.alive and k1.max_hp == 100.0 and not md.kral_mi(k1))
+	# taht yer değiştirir
+	var eski: int = md.aktif
+	var sn: int = md.sonraki
+	md.degis = g.t + 0.2
+	await sec(0.6)
+	ok("taht haber verilen yere geçti", md.aktif == sn and md.aktif != eski and md.sonraki != md.aktif, [eski, md.aktif, md.sonraki])
+	_place(k0, c + Vector3(-4, 0, 3))
+	await sec(0.5)
+	ok("eski taht puan vermiyor", md.tahtta == -1, md.tahtta)
+	# rüzgâr taşı
+	if g.world.yer.has("firlat"):
+		var r: Vector2 = g.world.yer.firlat[0]
+		g.me.frozen = false
+		_hazir(g.me)
+		_place(g.me, Vector3(r.x, 0, r.y))
+		var y0: float = g.me.global_position.y
+		var en := y0
+		for i in 60:
+			await get_tree().physics_frame
+			en = maxf(en, g.me.global_position.y)
+		ok("rüzgâr taşı ikinci kata yetecek kadar fırlatıyor", en - y0 > 4.8 and en - y0 < 7.0, en - y0)
+		await sec(1.0)
+		ok("fırlatılan düşünce yaralanmıyor", g.me.hp >= g.me.max_hp, g.me.hp)
+	# bitiş
+	md._pf[0] = KR.hedef - 1.0
+	c = Vector3(T[md.aktif].x, 0, T[md.aktif].y)
+	_place(k0, c + Vector3(-4, 0, 3 if c.z <= 0 else -3))
+	await sec(1.0)
+	ok("hedef puana ulaşan kazandı", g.over and md.sonuc.w == 0 and md.puan[0] == KR.hedef, md.puan)
 	await sec(2.0)
 	ok("sonuç ekranı açılıyor", g.hud.end != null)
 	ok("takım doğru", a.takim in [0, 1])

@@ -87,7 +87,7 @@ func _ready() -> void:
 	set_physics_process(false)
 	world = World.new() if mode == "klasik" else preload("res://scripts/world_mod.gd").new()
 	if mode != "klasik":
-		world.harita = mode
+		world.harita = cfg.get("harita", mode)
 	add_child(world)
 	await world.build(cfg.seed, func(k: float) -> void: loading.emit(k * 0.7))
 	loading.emit(0.75)
@@ -253,7 +253,8 @@ func _physics_process(dt: float) -> void:
 
 func _server(dt: float) -> void:
 	_snap_t += dt
-	if _snap_t > 0.05:
+	# doğrudan bağlantıda ve aynı ağda konumlar daha sık gider
+	if _snap_t > (0.032 if Net.sik() else 0.05):
 		_snap_t = 0.0
 		if Net.roster.size() > 1:
 			var a := PackedByteArray()

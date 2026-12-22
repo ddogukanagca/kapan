@@ -38,5 +38,5 @@ vec3 cayir(vec2 p) {
 }
 // Yerde yavaşça gezen bulut gölgesi (1: açık).
 float bulut_golgesi(vec2 p) {
-	return mix(0.76, 1.0, smoothstep(0.62, 0.40, gurultu(p * 0.021 + vec2(TIME * 0.022, TIME * 0.009))));
+	return mix(0.88, 1.0, smoothstep(0.62, 0.40, gurultu(p * 0.021 + vec2(TIME * 0.022, TIME * 0.009))));
 }

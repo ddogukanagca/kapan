@@ -23,6 +23,7 @@ var bot_level := 1              # 0 kolay, 1 orta, 2 zor
 var game_mode := "klasik"       # Db.MODES
 var bot_ek := 0                 # eklenen bot sayısı (takımsız modlar)
 var bot_takim := [0, 0]         # takım modlarında takım başına eklenen bot
+var kral_harita := ""             # Kral modunun haritası, boşsa rastgele
 var online := false
 var in_match := false
 var game: Node = null
@@ -104,6 +105,17 @@ func _relay(want: Dictionary) -> void:
 		return
 	multiplayer.multiplayer_peer = p
 	online = true
+
+
+## Oda sahibiyle arada sunucu olmadan mı konuşuyoruz?
+func dogrudan() -> bool:
+	return online and multiplayer.multiplayer_peer.has_method("dogrudan_sayi") and multiplayer.multiplayer_peer.dogrudan_sayi() > 0
+
+
+## Herkesle arada sunucu yoksa konumlar saniyede 30 kez yollanır (sunucudan 20).
+func sik() -> bool:
+	var p := multiplayer.multiplayer_peer
+	return not p.has_method("hepsi_dogrudan") or p.hepsi_dogrudan()
 
 
 func host_site() -> void:
@@ -259,7 +271,7 @@ func _push_roster() -> void:
 			bot_takim[0 if bot_takim[0] >= bot_takim[1] else 1] -= 1
 		else:
 			bot_ek -= 1
-	_set_roster.rpc(roster, game_mode, [bot_ek, bot_takim])
+	_set_roster.rpc(roster, game_mode, [bot_ek, bot_takim, kral_harita])
 	roster_changed.emit()
 
 
@@ -286,6 +298,11 @@ func bot_ekle(tm: int, n: int) -> void:
 func bot_sifirla(tek: bool) -> void:
 	bot_ek = (3 if game_mode == "botlar" else 9) if tek else 0
 	bot_takim = [4, 5] if tek else [0, 0]
+
+
+func set_harita(h: String) -> void:
+	kral_harita = h
+	_push_roster()
 
 
 ## Oda sahibi modu değiştirir; odadakiler de görür.
@@ -358,12 +375,13 @@ func _takimlar(list: Array) -> String:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _set_roster(r: Array, m: String = "klasik", b: Array = [0, [0, 0]]) -> void:
+func _set_roster(r: Array, m: String = "klasik", b: Array = [0, [0, 0], ""]) -> void:
 	var first := roster.is_empty()
 	roster = r
 	game_mode = m
 	bot_ek = b[0]
 	bot_takim = b[1]
+	kral_harita = b[2]
 	if first:
 		joined.emit()
 	roster_changed.emit()
@@ -436,6 +454,9 @@ func start_match(seed_: int = 0) -> void:
 			no += 1
 	list.sort_custom(func(a, b): return a.slot < b.slot)
 	_cfg = {seed = seed_ if seed_ != 0 else randi() & 0x7fffffff, list = list, level = bot_level, test = seed_ != 0, mode = game_mode}
+	if game_mode == "kral":
+		var l: Array = Db.KRAL_HARITA.keys()
+		_cfg.harita = kral_harita if kral_harita in l else l[(_cfg.seed / 7) % l.size()]
 	if room_code != "":
 		multiplayer.multiplayer_peer.tell({t = "durum", macta = true})
 	_loaded = {}
@@ -636,7 +657,7 @@ func _measure() -> void:
 		var g := minf((now - _last_snap) * 0.001, 1.0)
 		_gap = lerpf(_gap, g, 0.05)
 		_jit = lerpf(_jit, absf(g - _gap), 0.06)
-		lag = move_toward(lag, clampf(_gap * 1.4 + _jit * 3.0 + 0.03, 0.09, 0.45), 0.004)
+		lag = move_toward(lag, clampf(_gap * 1.4 + _jit * 2.5 + 0.02, 0.06, 0.45), 0.004)
 	_last_snap = now
 
 
@@ -648,6 +669,8 @@ func _ping(ms: int) -> void:
 @rpc("authority", "call_remote", "unreliable", 2)
 func _pong(ms: int) -> void:
 	ping = int(lerpf(float(ping), float(Time.get_ticks_msec() - ms), 0.4)) if ping > 0 else Time.get_ticks_msec() - ms
+	if room_ready_print or (is_instance_valid(game) and game.log_on):
+		print("BAG %d ms, dogrudan %s, goruntu payi %d ms" % [Time.get_ticks_msec() - ms, dogrudan(), lag * 1000.0])
 
 
 func _process(dt: float) -> void:

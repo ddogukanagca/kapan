@@ -918,7 +918,7 @@ func _environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-38), deg_to_rad(-52), 0)
 	sun.light_color = Color("ffe3b8")
-	sun.light_energy = 1.75
+	sun.light_energy = 2.1
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 130.0
 	sun.directional_shadow_blend_splits = true
@@ -934,18 +934,18 @@ func _environment() -> void:
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.35
+	env.ambient_light_energy = 1.5
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		# WebGL'de gökten gelen dolaylı ışık zayıf kalıyor
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color("a8c4ea")
-		env.ambient_light_energy = 1.0
+		env.ambient_light_color = Color("c3d2e8")
+		env.ambient_light_energy = 1.3
 		sun.light_energy = 1.5
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 4.5
 	env.ssao_enabled = true
 	env.ssao_radius = 1.4
-	env.ssao_intensity = 2.2
+	env.ssao_intensity = 1.2
 	env.fog_enabled = true
 	env.fog_light_color = FOG_COL
 	env.fog_density = FOG_D
@@ -957,7 +957,8 @@ func _environment() -> void:
 	env.glow_bloom = 0.03
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.06
-	env.adjustment_contrast = 1.04
+	env.adjustment_contrast = 1.0
+	env.adjustment_brightness = 1.04
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

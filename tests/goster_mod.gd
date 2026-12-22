@@ -6,7 +6,9 @@ const GOZ := {
 	salgin = [[Vector3(-48, 17, 52), Vector3(-14, 2, 8)], [Vector3(-29, 6.6, -21), Vector3(-29, 4.5, 6)]],
 	patates = [[Vector3(26, 6, 26), Vector3(0, 1, 0)], [Vector3(16, 1.7, 3), Vector3(-10, 1.4, -3)]],
 	bayrak = [[Vector3(-72, 9, 14), Vector3(-40, 0, -2)], [Vector3(-30, 1.8, 1), Vector3(0, 2, 0)]],
-	kral = [[Vector3(-13, 2.4, 3.4), Vector3(0, 2.0, 0)], [Vector3(-11, 6.0, 14), Vector3(0, 1, 0)], [Vector3(-26, 8, 14), Vector3(-46, 1, 0)], [Vector3(-22, 1.8, 2), Vector3(8, 1.6, 0)]],
+	kanyon = [[Vector3(-26, 9, 22), Vector3(0, 0, -4)], [Vector3(-20, 2, -2), Vector3(4, 1.4, 0)], [Vector3(-3, 2.2, 26), Vector3(0, 3.5, 14)]],
+	tapinak = [[Vector3(-30, 13, 26), Vector3(0, 2, 0)], [Vector3(-24, 1.8, 3), Vector3(0, 2.2, 0)], [Vector3(-9, 4, -26), Vector3(0, 1.2, -42)]],
+	saray = [[Vector3(-28, 15, 24), Vector3(0, 0, 0)], [Vector3(-20, 1.8, 1), Vector3(6, 2, 0)], [Vector3(-12, 9, -18), Vector3(0, 0, -38)], [Vector3(-10, 6, 20), Vector3(1, 0, 38)]],
 	kale = [[Vector3(16, 12, 42), Vector3(0, 1, -10)], [Vector3(4, 1.8, 26), Vector3(0, 3, 0)], [Vector3(12, 7, -2), Vector3(0, 0, -24)]],
 	botlar = [[Vector3(26, 10, 28), Vector3(0, 1, 0)], [Vector3(2, 1.8, -52), Vector3(0, 2, 0)]],
 }

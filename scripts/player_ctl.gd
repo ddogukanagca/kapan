@@ -35,6 +35,8 @@ var _kur_basili := false
 var atlanir := false            # önünde atlanacak pencere ya da engel var
 var _atla_t := 0.0
 var _fare_ms := 0
+var _fare_son := Vector2.ZERO
+var _atildi := false
 var _kilit_ms := 0
 var _aim_on := false
 
@@ -177,7 +179,16 @@ func _sahte(r: Vector2) -> bool:
 	_fare_ms = ms
 	if ms - _kilit_ms < 120:
 		return true
-	return r.length() > 110.0 and r.length() / dt > 13.0
+	var u := r.length()
+	var once := _fare_son if dt < 40 else Vector2.ZERO
+	_fare_son = r
+	if u < 110.0 or u / dt < 13.0:
+		_atildi = false
+		return false
+	# gerçek hızlı çevirme art arda büyüyerek gelir; tarayıcının sıçraması tek başınadır, bazen tersi de peşinden gelir
+	var tek := u > once.length() * 5.0 + 60.0 or (_atildi and r.dot(once) < 0.0)
+	_atildi = tek
+	return tek
 
 
 func _process(dt: float) -> void:

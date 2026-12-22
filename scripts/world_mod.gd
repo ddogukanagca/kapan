@@ -18,7 +18,10 @@ var _tepe: Array = []            # [merkez, yarıçap, yükseklik, düz tepe yar
 var _yol: Array = []             # [a, b, genişlik]
 var _boya: Array = []            # [merkez, yarıçap, güç]
 var _duz: Array = []             # [merkez, yarım boy, geçiş]
-var _set: Array = []             # [merkez, düz tepe yarıçapı, etek yarıçapı, yükseklik] taş set
+var _kat: Array = []             # [merkez, yarım boy, yükseklik, rampa yarım genişliği, rampa boyu] taş basamaklar
+var _asma: Array = []            # asma köprülerin z'si
+var _gecit: Array = []           # nehri kesen kara geçitleri [z, yarım genişlik]
+var _nehir := 0.0                # x = 0 boyunca akan nehrin yarım genişliği (0: yok)
 var _esya: Array = []            # [ad, x, z, açı, üst üste]
 var _yapi: Array = []            # [x, y, z, boy, açı, malzeme, renk, katı, eğim]
 var _agac: Array = []            # [x, z, model]
@@ -170,49 +173,6 @@ func _taht(x: float, z: float, yaw: float, renk: Color, s: float = 1.0) -> void:
 	for i in 3:
 		ko.call(Vector3((i - 1) * 0.44, 3.95 + (0.12 if i == 1 else 0.0), -0.68), Vector3(0.24, 0.4 + (0.24 if i == 1 else 0.0), 0.3), ALTIN)
 	ko.call(Vector3(0, 3.62, -0.48), Vector3(0.22, 0.22, 0.1), renk)
-
-
-## Kral tahtının seti: taş döşeli yükselti, dört yönden rampa, köşelerde alçak siper ve sütunlar.
-func _taht_seti() -> void:
-	_set.append([Vector2.ZERO, 7.0, 10.0, 1.0])
-	# yuvarlak taş döşeme (ince şeritler, üst üste binmez)
-	for i in 14:
-		var z := i - 6.5
-		var ln := 2.0 * sqrt(maxf(7.05 * 7.05 - z * z, 0.0))
-		_blok(0, -0.1, z, Vector3(ln, 0.28, 1.0), 0.0, "tas", TAS if i % 2 == 0 else TAS.lightened(0.12), false)
-	# halı: doğu-batı boydan boya, rampalardan iner
-	var hali := Color("b3352f")
-	var eg := atan2(1.0, 3.0)
-	for q in [[0.0, 2.0, hali, 0.0], [1.1, 0.2, ALTIN, 0.004], [-1.1, 0.2, ALTIN, 0.004]]:
-		_blok(0, 0.03 + q[3], q[0], Vector3(14.1, 0.1, q[1]), 0.0, "siva", q[2], false)
-		_blok(8.5, 0.03 + q[3], q[0], Vector3(sqrt(10.0), 0.12, q[1]), 0.0, "siva", q[2], false, -eg)
-	# kuzey-güney taş rampa
-	for sg in [-1.0, 1.0]:
-		_blok(0, 0.0, 8.5 * sg, Vector3(sqrt(10.0), 0.12, 3.0), PI * 0.5 * sg, "tas", TAS2, false, eg)
-	# köşeler: alçak siper, uçlarda babalar, ortada sancaklı sütun
-	for sz in [-1.0, 1.0]:
-		for a in [29.0, 61.0]:
-			var u := Vector2.from_angle(deg_to_rad(a * sz))
-			_blok(u.x * 7.1, 0.45, u.y * 7.1, Vector3(2.5, 1.2, 0.55), PI * 0.5 - deg_to_rad(a * sz), "tas", TAS)
-			_blok(u.x * 7.1, 1.1, u.y * 7.1, Vector3(2.6, 0.14, 0.7), PI * 0.5 - deg_to_rad(a * sz), "tas", TAS2, false)
-		for a in [17.0, 73.0]:
-			var u := Vector2.from_angle(deg_to_rad(a * sz)) * 7.1
-			_blok(u.x, 0.65, u.y, Vector3(0.8, 1.6, 0.8), 0.0, "tas", TAS2)
-			_blok(u.x, 1.52, u.y, Vector3(0.5, 0.22, 0.5), 0.0, "siva", ALTIN, false)
-		var k := Vector2.from_angle(deg_to_rad(45.0 * sz)) * 7.2
-		_blok(k.x, 0.4, k.y, Vector3(1.3, 1.2, 1.3), 0.0, "tas", TAS2)
-		_blok(k.x, 2.6, k.y, Vector3(0.8, 3.6, 0.8), 0.0, "tas", TAS)
-		_blok(k.x, 4.5, k.y, Vector3(1.2, 0.3, 1.2), 0.0, "tas", TAS2, false)
-		_blok(k.x, 4.8, k.y, Vector3(0.8, 0.34, 0.8), 0.0, "siva", ALTIN, false)
-		_blok(k.x, 5.1, k.y, Vector3(0.44, 0.4, 0.44), 0.0, "siva", Color("ff9a3c"), false)
-		# takım renginde uzun sancak, sütunun dış yüzünde
-		_ayna = false
-		for sx in [-1.0, 1.0]:
-			_blok(k.x * sx + sx * 0.44, 3.0, k.y, Vector3(0.08, 2.2, 0.62), 0.0, "siva", KIRMIZI if sx > 0.0 else MAVI, false)
-			_blok(k.x * sx + sx * 0.44, 1.84, k.y, Vector3(0.09, 0.12, 0.62), 0.0, "siva", ALTIN, false)
-		_ayna = true
-	# sırt sırta iki koltuk: iki takım da tahtı önden görür
-	_taht(1.0, 0, PI * 0.5, hali, 1.1)
 
 
 ## Alçak siper dizisi: arkasında çömelince tam korur.
@@ -478,68 +438,290 @@ func _h_bayrak() -> void:
 	yer.dogma[1] = _aynala(yer.dogma[0])
 
 
-## KRAL: Taht Vadisi. Bayraktan küçük; kralın saklanabileceği üç yer var, hiçbiri çıkmaz değil.
-func _h_kral() -> void:
-	limit = 66.0
+# --- KRAL haritaları: üç taht x = 0 üstünde (orta, kuzey, güney), üsler batıda ve doğuda. ---
+
+## Yükseltinin (x, z) noktasındaki payı. Basamaklar keskin, rampalar eğimli.
+func _kat_h(x: float, z: float) -> float:
+	var h := 0.0
+	for k in _kat:
+		var d: Vector2 = (Vector2(x, z) - k[0]).abs()
+		var a: Vector2 = k[1]
+		var v := clampf(minf(a.x + 1.0 - d.x, a.y + 1.0 - d.y), 0.0, 1.0)
+		if d.y <= k[3]:
+			v = maxf(v, clampf((a.x + k[4] - d.x) / k[4], 0.0, 1.0))
+		if d.x <= k[3]:
+			v = maxf(v, clampf((a.y + k[4] - d.y) / k[4], 0.0, 1.0))
+		h += k[2] * v
+	return h
+
+
+## Taş basamak: düz üst (yarım boy a), dört yönde w genişlikte rampa (uzunluğu l). x = 0 üstünde durur.
+func _basamak(z: float, a: Vector2, y: float, w: float, l: float, col: Color, rampa: Color) -> void:
+	var c := Vector2(0, z)
+	_kat.append([c, a, y, w, l])
+	var s := Vector3(1.12, y + 0.12, 0)
+	# dört yüz, rampa ağızları açık (x < 0 aynadan gelir)
+	var ln := a.y + 1.05 - w
+	for sg in [-1.0, 1.0]:
+		_blok(a.x + 0.5, 0.0, z + sg * (w + ln * 0.5), Vector3(s.x, s.y, ln), 0.0, "tas", col)
+		var lx := a.x - 0.06 - w
+		_blok(w + lx * 0.5, 0.0, z + sg * (a.y + 0.5), Vector3(lx, s.y, s.x), 0.0, "tas", col)
+	var eg := atan2(y, l)
+	var h := sqrt(l * l + y * y)
+	_blok(a.x + l * 0.5, 0.0, z, Vector3(h, 0.14, w * 2.0), 0.0, "tas", rampa, false, -eg)
+	for sg in [-1.0, 1.0]:
+		_blok(0, 0.0, z + sg * (a.y + l * 0.5), Vector3(h, 0.14, w * 2.0), PI * 0.5 * sg, "tas", rampa, false, eg)
+
+
+## Düz yerlere iki renkli taş döşeme. Bütün basamaklar tanımlandıktan sonra çağrılır.
+func _doseme(z: float, a: Vector2, c1: Color, c2: Color) -> void:
+	for i in int(a.x / 2.0) + 1:
+		for j in range(-int(a.y / 2.0), int(a.y / 2.0) + 1):
+			var p := Vector2(i * 2.0, z + j * 2.0)
+			var h := _kat_h(p.x, p.y)
+			var duz := true
+			for o in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				duz = duz and absf(_kat_h(p.x + o.x, p.y + o.y) - h) < 0.01
+			if duz and p.x <= a.x and absf(p.y - z) <= a.y:
+				_blok(p.x, -0.06, p.y, Vector3(1.98, 0.2, 1.98), 0.0, "tas", c1 if (i + j) % 2 == 0 else c2, false)
+
+
+func _sutun(x: float, z: float, h: float, s: float = 1.0, col: Color = TAS, bas_: Color = ALTIN) -> void:
+	_blok(x, 0.3, z, Vector3(s * 1.5, 0.9, s * 1.5), 0.0, "tas", TAS2)
+	_blok(x, h * 0.5, z, Vector3(s, h + 0.4, s), 0.0, "tas", col)
+	_blok(x, h + 0.2, z, Vector3(s * 1.5, 0.4, s * 1.5), 0.0, "siva", bas_, false)
+
+
+## Üs: arkada üç yapı, önde üç açıklıklı alçak sur. Üç haritada da aynı düzen, yapılar değişir.
+func _kral_us(orta: String, yan1: String, yan2: String, r1: String, r2: String) -> void:
+	limit = 64.0
 	villages = [Vector2(0, 8)]
 	_ayna = true
 	_pad(44, 0, 15, 17, 8.0)
-	_pad(0, 0, 14, 12, 9.0)
-	_hill(0, -40, 18, 4.0, 5.0)
-	_hill(0, 40, 18, 4.0, 5.0)
-	# taht avlusu: konak + iki yan ev, ön duvarda üç açıklık
 	_ground(44, 0, 15.0)
-	_ev("konak", 50, 0, 3, "efe3c8")
-	_ev("teras", 46, -17, 3, "d9c8b0")
-	_ev("ev", 46, 17, 3, "d9c8b0")
-	_sur(33, -21, 33, -13, 2.4)
-	_sur(33, -7, 33, -3.5, 2.4)
-	_sur(33, 3.5, 33, 7, 2.4)
-	_sur(33, 13, 33, 21, 2.4)
+	_ev(orta, 50, 0, 3, r1)
+	_ev(yan1, 46, -17, 3, r2)
+	_ev(yan2, 46, 17, 3, r2)
+	_sur(33, -21, 33, -13, 2.2)
+	_sur(33, -7, 33, -3.5, 2.2)
+	_sur(33, 3.5, 33, 7, 2.2)
+	_sur(33, 13, 33, 21, 2.2)
 	_siper(38, -7, 1.57, 1)
 	_siper(38, 7, 1.57, 1)
-	_taht(41.4, 0, -PI * 0.5, Color("6a4a8c"), 0.8)
 	_bezler(33, -3.3)
 	_bezler(33, 3.3)
-	# orta: taş set üstünde taht, dört yönden çıkılır; çevresinde pazar tezgâhları
-	_ground(0, 0, 13.0)
-	_taht_seti()
-	_tezgah(12, -10, 0.6, Color("e0a83c"))
-	_tezgah(12, 10, -0.6, Color("5a9a5f"))
-	_tezgah(15.5, 0, 1.57, Color("e9dcc0"))
-	_sur(0, -18, 0, -13, 2.0, 0.7)
-	_sur(0, 13, 0, 18, 2.0, 0.7)
-	_siper(21, -7, 1.57, 2)
-	_siper(21, 7, 1.57, 2)
-	_prop("sandik", 26, 0, 0.3)
-	_prop("varil", 27.2, 0.8, 0.0)
-	# yan koridorlar: kuzey kayalık, güney çiftlik
-	_ev("yikik", 14, -27, 0, "d8d0c4")
-	_ev("ahir", 14, 27, 2, "d0a078")
-	_prop("kaya2", 0, -34, 0.6)
-	_prop("kaya1", 25, -33, 1.2)
-	_prop("kaya1", 27, -21, 0.4)
-	_prop("kaya0", 5, -22, 0.9)
-	_prop("saman", 0, 33, 0.3)
-	_prop("saman", 25, 34, 0.9)
-	_prop("saman", 26.6, 34.4, 0.3)
-	_prop("kutuk", 26, 22, 1.2)
-	_prop("cit", 5, 21, 0.0)
-	_prop("cit", 7, 21, 0.0)
-	_road_to(0, 0, 44, 0, 3.4)
-	_road_to(40, -20, 24, -27, 2.4)
-	_road_to(24, -27, 0, -26, 2.4)
-	_road_to(40, 20, 24, 27, 2.4)
-	_road_to(24, 27, 0, 26, 2.4)
-	for p in [[9, -40], [22, -44], [36, -36], [9, 42], [22, 45], [36, 37], [18, -14], [18, 15], [56, -26], [56, 26]]:
-		_tree_at(p[0], p[1], "cam0" if p[1] < 0 else "agac1")
-	_serp = [[6, 26.0, 62.0]]
-	_orman = 0.55
 	yer = {
 		kral = [Vector2(-43, 3), Vector2(43, 3)],
 		dogma = [_iki([[-42, -6], [-42, 6], [-39, -3], [-39, 9], [-44, -9], [-44, 10], [-37, 0], [-58, -5], [-58, 5], [-36, -14]]), []],
 	}
 	yer.dogma[1] = _aynala(yer.dogma[0])
+
+
+## KANYON: ortadan nehir akar. Üç kara geçidi (tahtlar), aralarında iki dar asma köprü.
+## Nehre inen yavaşlar ama köprünün altından gizlice geçer.
+func _h_kanyon() -> void:
+	_taban = 7.6
+	_nehir = 14.0
+	_kral_us("ahir", "kulube", "yikik", "d8b08a", "e0bf9a")
+	var K1 := Color("c98f62")
+	var K2 := Color("a9704a")
+	yer.taht = _iki([[0, 0], [0, -36], [0, 36]])
+	# geçitler
+	_gecit = [[0.0, 10.0], [-36.0, 9.0], [36.0, 9.0]]
+	_pad(0, 0, 15, 9, 3.0)
+	_pad(0, -36, 15, 8, 3.0)
+	_pad(0, 36, 15, 8, 3.0)
+	for c in [[0.0, 9.0], [-36.0, 8.0], [36.0, 8.0]]:
+		_ground(0, c[0], 11.0)
+		for sg in [-1.0, 1.0]:
+			# kenar korkulukları ve altta taş ayaklar: geçit taş köprü gibi görünür
+			for x in [2.6, 9.0]:
+				_blok(x, 0.35, c[0] + sg * c[1], Vector3(3.6, 1.3, 0.7), 0.0, "tas", K1)
+				_blok(x, 1.05, c[0] + sg * c[1], Vector3(3.8, 0.16, 0.9), 0.0, "tas", K2, false)
+			for x in [5.8, 12.2]:
+				_blok(x, 0.6, c[0] + sg * c[1], Vector3(1.0, 1.9, 1.0), 0.0, "tas", K2)
+	_taht(1.0, 0, PI * 0.5, Color("b3352f"), 1.0)
+	_taht(0, -36, 0.0, Color("b3352f"), 0.9)
+	_taht(0, 36, PI, Color("b3352f"), 0.9)
+	# siper: tahtın çevresinde, halkanın kenarında
+	for z in [-36.0, 36.0]:
+		_prop("sandik", 6.2, z + (3.0 if z < 0 else -3.0), 0.3)
+		_prop("kaya1", 12, z + (-3.0 if z < 0 else 3.0), 0.8)
+	_siper(8.6, -4.2, 1.57, 1)
+	_siper(8.6, 4.2, 1.57, 1)
+	# asma köprüler
+	for z in [-18.0, 18.0]:
+		_pad(16, z, 2, 3, 4.0)
+		_asma.append(z)
+	# kanyon tepeleri: geçitleri gören iki sekili kaya
+	for z in [-19.0, 19.0]:
+		_hill(24, z, 11, 3.6, 3.5)
+		_prop("kaya1", 21.6, z - 1.6, 0.4)
+		_prop("kaya0", 22.4, z + 2.2, 1.9)
+	_prop("kaya2", 22, -40, 0.6)
+	_prop("kaya2", 23, 41, 2.0)
+	_siper(24, -5, 1.57, 1)
+	_siper(24, 5, 1.57, 1)
+	_prop("kaya1", 18.5, 0, 0.9)
+	_prop("saman", 27, -30, 0.4)
+	_prop("saman", 27, 30, 1.1)
+	_prop("kutuk", 32, -28, 1.0)
+	_prop("kutuk", 32, 28, 2.1)
+	# nehirde sığınılacak kayalar
+	for z in [-21.5, -15.0, 15.0, 21.5]:
+		_prop("kaya0", 3.8, z, z)
+	_road_to(12, 0, 44, 0, 3.4)
+	_road_to(38, -12, 14, -36, 3.0)
+	_road_to(38, 12, 14, 36, 3.0)
+	for p in [[30, -44], [18, -50], [40, -34], [30, 45], [18, 50], [40, 35], [56, -26], [56, 26], [20, -10], [20, 10]]:
+		_tree_at(p[0], p[1], "agac%d" % (int(p[0]) / 2 % 3))
+	_serp = [[5, 26.0, 60.0]]
+	_orman = 0.35
+
+
+## TAPINAK: ortada üç katlı piramit, tepesinde taht. Rampalar dört yönde; rüzgâr taşları ikinci kata fırlatır.
+func _h_tapinak() -> void:
+	_taban = 9.0
+	_kral_us("teras", "yikik", "yikik", "d9cba8", "cfc09a")
+	var T1 := Color("ecdcb0")
+	var T2 := Color("d2bc88")
+	yer.taht = _iki([[0, 0], [0, -40], [0, 40]])
+	_pad(0, 0, 21, 21, 7.0)
+	_pad(0, -40, 13, 10, 6.0)
+	_pad(0, 40, 13, 10, 6.0)
+	_ground(0, 0, 23.0, 0.7)
+	_basamak(0, Vector2(16, 16), 1.9, 3.0, 4.0, T2, T1)
+	_basamak(0, Vector2(11, 11), 1.9, 3.0, 4.0, T1, T2)
+	_basamak(0, Vector2(7, 7), 1.9, 2.0, 3.0, T2, T1)
+	_doseme(0, Vector2(16, 16), T1.lightened(0.12), T1)
+	_taht(1.0, 0, PI * 0.5, Color("2f8f7a"), 1.0)
+	# tepe: köşelerde dikmeler, aralarında alçak siper
+	for sz in [-1.0, 1.0]:
+		_sutun(6.2, 6.2 * sz, 4.2, 0.9, T1)
+		_blok(6.4, 0.45, 3.6 * sz, Vector3(0.6, 1.1, 2.0), 0.0, "tas", T1)
+		_blok(3.6, 0.45, 6.4 * sz, Vector3(2.0, 1.1, 0.6), 0.0, "tas", T1)
+		# ikinci ve birinci kat siperleri
+		_blok(9.6, 0.5, 8.4 * sz, Vector3(2.0, 1.2, 0.7), 0.0, "tas", T2)
+		_blok(14, 0.5, 9.0 * sz, Vector3(0.7, 1.2, 2.4), 0.0, "tas", T1)
+		_blok(9.0, 0.5, 14 * sz, Vector3(2.4, 1.2, 0.7), 0.0, "tas", T1)
+		_sutun(15, 15 * sz, 3.4, 1.1, T2)
+	# rüzgâr taşları: piramidin dört köşesi
+	yer.firlat = _iki([[-18.5, -12], [18.5, -12], [-18.5, 12], [18.5, 12], [-12, -18.5], [12, -18.5], [-12, 18.5], [12, 18.5]])
+	# kuzey ve güney harabeleri: kırık sütun halkası, ortada taht
+	for z in [-40.0, 40.0]:
+		var s := signf(z)
+		_ground(0, z, 11.0)
+		_doseme(z, Vector2(6, 6), T1, T1.darkened(0.08))
+		_taht(0, z, 0.0 if z < 0 else PI, Color("2f8f7a"), 0.9)
+		_sutun(5.6, z - 6.6 * s, 3.8, 1.0, T1)
+		_sutun(8.4, z, 2.2, 1.0, T1, T2)
+		_sutun(5.6, z + 6.6 * s, 4.6, 1.0, T1)
+		_blok(0, 1.2, z + 8.4 * s, Vector3(7.0, 3.0, 0.8), 0.0, "tas", T2)
+		_blok(11, 0.4, z - 4.4 * s, Vector3(3.2, 1.1, 0.9), 0.5, "tas", T1)
+		_blok(2.6, 0.4, z - 9.4 * s, Vector3(2.4, 1.1, 0.8), 0.0, "tas", T1)
+	_siper(26, -6, 1.57, 1)
+	_siper(26, 6, 1.57, 1)
+	_prop("kaya1", 25, -20, 0.6)
+	_prop("kaya1", 25, 20, 1.6)
+	_prop("kaya2", 24, -33, 0.6)
+	_prop("kaya2", 24, 33, 2.4)
+	_prop("kutuk", 17, -29, 0.4)
+	_prop("kutuk", 17, 29, 2.7)
+	_road_to(20, 0, 44, 0, 3.4)
+	_road_to(38, -12, 10, -38, 3.0)
+	_road_to(38, 12, 10, 38, 3.0)
+	for p in [[20, -48], [32, -42], [30, -28], [20, 48], [32, 42], [30, 28], [56, -26], [56, 26], [12, -26], [12, 26]]:
+		_tree_at(p[0], p[1], "agac%d" % (int(p[0]) / 2 % 3))
+	_serp = [[5, 28.0, 60.0]]
+	_orman = 0.7
+
+
+## SARAY: ortada sütunlu taht salonu, kuzeyde üstünden atlanan çit labirenti, güneyde havuzlu avlu.
+func _h_saray() -> void:
+	_taban = 9.0
+	_kral_us("konak", "teras", "ev", "f2ead8", "e6d9ee")
+	var D := Color("efe8da")
+	var D2 := Color("cfc6d8")
+	var CIM := Color("5fa046")
+	yer.taht = _iki([[0, 0], [0, -37], [0, 37]])
+	_pad(0, 0, 20, 58, 8.0)
+	# salon: dört geniş kapı, iki yanda pencereler
+	_ground(0, 0, 17.0)
+	_basamak(0, Vector2(7, 7), 0.8, 2.0, 2.0, D2, Color("b3352f"))
+	_doseme(0, Vector2(14, 12), D, D2)
+	for sz in [-1.0, 1.0]:
+		# doğu-batı duvarı: kapı (5 m), pencere, köşe
+		_blok(16, 2.3, 4.0 * sz, Vector3(1.0, 5.4, 2.4), 0.0, "siva", D)
+		_blok(16, 0.45, 7.2 * sz, Vector3(1.0, 1.2, 4.0), 0.0, "siva", D)
+		_blok(16, 4.2, 7.2 * sz, Vector3(1.0, 1.6, 4.0), 0.0, "siva", D)
+		_blok(16, 2.3, 11.6 * sz, Vector3(1.0, 5.4, 4.8), 0.0, "siva", D)
+		# kuzey-güney duvarı
+		_blok(4.4, 2.3, 14 * sz, Vector3(3.2, 5.4, 1.0), 0.0, "siva", D)
+		_blok(8.0, 0.45, 14 * sz, Vector3(4.0, 1.2, 1.0), 0.0, "siva", D)
+		_blok(8.0, 4.2, 14 * sz, Vector3(4.0, 1.6, 1.0), 0.0, "siva", D)
+		_blok(13.0, 2.3, 14 * sz, Vector3(6.0, 5.4, 1.0), 0.0, "siva", D)
+		# saçak
+		_blok(8.2, 5.2, 14 * sz, Vector3(16.6, 0.4, 1.5), 0.0, "siva", ALTIN, false)
+		_blok(16, 5.2, 7.6 * sz, Vector3(1.5, 0.4, 14.2), 0.0, "siva", ALTIN, false)
+		_blok(16, 6.6, 14 * sz, Vector3(2.4, 2.8, 2.4), 0.0, "siva", Color("6a5aa8"), false)
+		_blok(16, 8.4, 14 * sz, Vector3(1.4, 1.0, 1.4), 0.0, "siva", ALTIN, false)
+		_sutun(9.6, 9.0 * sz, 4.6, 1.1, D)
+		_sutun(11.8, 3.6 * sz, 4.6, 0.9, D)
+	_taht(1.0, 0, PI * 0.5, Color("6a4a8c"), 1.1)
+	# kuzey: çit labirenti; alçak çitten atlanır, çömelince saklar
+	var cit := func(x: float, z: float, bx: float, bz: float) -> void:
+		_blok(x, 0.5, z, Vector3(bx, 1.4, bz), 0.0, "siva", CIM)
+		_blok(x, 1.2, z, Vector3(bx + 0.12, 0.14, bz + 0.12), 0.0, "siva", CIM.lightened(0.14), false)
+	var topiari := func(x: float, z: float) -> void:
+		_blok(x, 0.9, z, Vector3(1.4, 2.2, 1.4), 0.0, "siva", CIM.darkened(0.12))
+		_blok(x, 2.4, z, Vector3(1.0, 1.0, 1.0), 0.0, "siva", CIM)
+		_blok(x, 3.1, z, Vector3(0.5, 0.5, 0.5), 0.0, "siva", CIM.lightened(0.14), false)
+	_ground(0, -37, 9.0)
+	_taht(0, -37, 0.0, Color("6a4a8c"), 0.9)
+	for sz in [-1.0, 1.0]:
+		cit.call(8.0, -37 + 5.4 * sz, 0.9, 5.2)
+		cit.call(5.4, -37 + 8.0 * sz, 5.2, 0.9)
+		cit.call(12.6, -37 + 2.6 * sz, 0.9, 7.6)
+		cit.call(3.6, -37 + 12.2 * sz, 7.2, 0.9)
+		topiari.call(12.4, -37 + 11.6 * sz)
+		topiari.call(8.0, -37 + 8.0 * sz)
+	cit.call(17.4, -42, 0.9, 6.0)
+	cit.call(17.4, -32, 0.9, 6.0)
+	# güney: havuzlu avlu, iki yanda kemerli yol
+	_ground(0, 37, 13.0)
+	_doseme(37, Vector2(6, 6), D, D2)
+	_taht(0, 37, PI, Color("6a4a8c"), 0.9)
+	_blok(11, 0.2, 37, Vector3(5.0, 0.9, 7.0), 0.0, "tas", D)
+	_blok(11, 0.62, 37, Vector3(4.2, 0.12, 6.2), 0.0, "siva", Color("5fc4e8"), false)
+	_blok(11, 1.3, 37, Vector3(0.8, 2.0, 0.8), 0.0, "tas", D2)
+	_blok(11, 2.4, 37, Vector3(1.6, 0.3, 1.6), 0.0, "siva", ALTIN, false)
+	for z in [29.0, 45.0]:
+		_sutun(5.0, z, 4.0, 1.0, D)
+		_sutun(11.0, z, 4.0, 1.0, D)
+		_blok(8.0, 4.5, z, Vector3(7.4, 0.5, 1.2), 0.0, "siva", ALTIN, false)
+		_blok(8.0, 0.45, z, Vector3(3.0, 1.1, 0.8), 0.0, "tas", D2)
+	_siper(18, 33, 1.57, 1)
+	_siper(18, 41, 1.57, 1)
+	# yan yollar
+	_siper(24, -5, 1.57, 1)
+	_siper(24, 5, 1.57, 1)
+	topiari.call(22.0, -14.0)
+	topiari.call(22.0, 14.0)
+	topiari.call(27.0, -24.0)
+	topiari.call(27.0, 24.0)
+	cit.call(21.0, -22.0, 5.0, 0.9)
+	cit.call(21.0, 22.0, 5.0, 0.9)
+	cit.call(28.0, -34.0, 0.9, 5.0)
+	cit.call(28.0, 34.0, 0.9, 5.0)
+	_road_to(18, 0, 44, 0, 3.6)
+	_road_to(38, -12, 18, -37, 3.0)
+	_road_to(38, 12, 18, 37, 3.0)
+	_road_to(0, 15, 0, 28, 3.0)
+	_road_to(0, -15, 0, -28, 3.0)
+	for p in [[24, -46], [34, -42], [24, 47], [34, 43], [56, -26], [56, 26], [40, -30], [40, 30]]:
+		_tree_at(p[0], p[1], "agac%d" % (int(p[0]) / 2 % 3))
+	_serp = [[3, 34.0, 60.0]]
+	_orman = 0.4
 
 
 ## KALE KUŞATMASI: tepede surlu köy. Ana kapı + iki yan gedik + iki köşe yıkığı; sancak ortada.
@@ -688,10 +870,16 @@ func _raw(x: float, z: float) -> float:
 	for l in lakes:
 		h = lerpf(1.6, h, smoothstep(l[1] * 0.45, l[1] * 1.6, p.distance_to(l[0])))
 	h = maxf(h, water_y + 0.7) if lakes.is_empty() else h
+	var kiyi := 1.0
+	if _nehir > 0.0:
+		kiyi = smoothstep(_nehir * 0.42, _nehir, absf(x))
+		for g in _gecit:
+			kiyi = maxf(kiyi, 1.0 - smoothstep(g[1], g[1] + 3.5, absf(z - g[0])))
+		h = lerpf(water_y - 0.65, h, kiyi)
 	# çevre dağları alanın hemen dışında başlar
 	var r := p.length()
 	if r > limit:
-		h += smoothstep(limit, limit + 34.0, r) * (24.0 + noise.get_noise_2d(nx * 1.6 + 77.0, z * 1.6) * 20.0)
+		h += kiyi * smoothstep(limit, limit + 34.0, r) * (24.0 + noise.get_noise_2d(nx * 1.6 + 77.0, z * 1.6) * 20.0)
 	return h
 
 
@@ -706,12 +894,10 @@ func _heights() -> void:
 	H = _upscale(c, M)
 	for d in _duz:
 		_flatten(d[0], d[1], d[2])
-	for s in _set:
-		var r := ceili(s[2])
-		for z in range(int(s[0].y) - r, int(s[0].y) + r + 1):
-			for x in range(int(s[0].x) - r, int(s[0].x) + r + 1):
-				var k := clampf((s[2] - Vector2(x, z).distance_to(s[0])) / (s[2] - s[1]), 0.0, 1.0)
-				H[(z + HALF) * N + x + HALF] += s[3] * k
+	if not _kat.is_empty():
+		for z in range(-60, 61):
+			for x in range(-24, 25):
+				H[(z + HALF) * N + x + HALF] += _kat_h(x, z)
 	for h in houses:
 		_flatten(h.pos, h.half + Vector2(1.2, 1.2), 5.0)
 	for s in _yol:
@@ -730,6 +916,13 @@ func _heights() -> void:
 					_road(x, z, 1.0 - smoothstep(w * 0.35, w, d))
 	for p in _boya:
 		_paint(p[0], p[1], p[2])
+	if _nehir > 0.0:
+		for z in range(-HALF, HALF + 1):
+			for x in range(-int(_nehir), int(_nehir) + 1):
+				var id := (z + HALF) * N + x + HALF
+				var k := 1.0 - smoothstep(water_y + 0.2, water_y + 1.2, H[id])
+				W[id * 2 + 1] = maxi(W[id * 2 + 1], int(k * 255.0))
+				W[id * 2] = int(W[id * 2] * (1.0 - k))
 	for l in lakes:
 		var r := ceili(l[1] * 1.7)
 		for z in range(maxi(int(l[0].y) - r, -HALF), mini(int(l[0].y) + r, HALF) + 1):
@@ -758,9 +951,49 @@ func _center() -> void:
 			for i in n:
 				var q := t * Vector3((i + 0.5) / n * s.x - s.x * 0.5, 0, 0)
 				_take(q.x, q.z, minf(maxf(s.z, 1.0) * 0.5 + 0.6, 3.0))
+	for z: float in _asma:
+		_asma_kopru(mb, body, z)
 	if not mb.V.is_empty():
 		add_child(mb.build())
 	add_child(body)
+	for t: Vector2 in yer.get("taht", []):
+		for i in 9:
+			_take(t.x + (i % 3 - 1) * 4.0, t.y + (i / 3 - 1) * 4.0, 3.0)
+	for p: Vector2 in yer.get("firlat", []):
+		_take(p.x, p.y, 2.0)
+
+
+## İki kıyı arasında tahta köprü. Altından nehirde yürünür.
+func _asma_kopru(mb: MB, body: StaticBody3D, z: float) -> void:
+	var u := _nehir + 0.6
+	var y := height(u, z)
+	var ip := Color("7a5636")
+	_shape(body, Transform3D(Basis.IDENTITY, Vector3(0, y - 0.1, z)), Vector3(u * 2.0, 0.3, 2.6))
+	var n := int(u * 2.0 / 0.7)
+	for i in n:
+		var x := (i + 0.5) / n * u * 2.0 - u
+		mb.box(Transform3D(Basis.IDENTITY, Vector3(x, y - 0.08 + (0.03 if i % 2 == 0 else 0.0), z)), Vector3.ZERO, Vector3(0.62, 0.2, 2.6), "tahta", AHSAP if i % 3 else AHSAP.darkened(0.1))
+	for sz in [-1.25, 1.25]:
+		for i in 7:
+			var x := (i / 6.0 * 2.0 - 1.0) * u
+			mb.box(Transform3D(Basis.IDENTITY, Vector3(x, y + 0.5, z + sz)), Vector3.ZERO, Vector3(0.16, 1.2, 0.16), "tahta", ip)
+		mb.box(Transform3D(Basis.IDENTITY, Vector3(0, y + 0.95, z + sz)), Vector3.ZERO, Vector3(u * 2.0, 0.1, 0.1), "tahta", ip)
+	_take(0, z, 3.0)
+
+
+func _water() -> void:
+	super()
+	if _nehir <= 0.0:
+		return
+	var m := PlaneMesh.new()
+	m.size = Vector2(_nehir * 2.0, 2.0 * HALF - 4.0)
+	m.subdivide_depth = 24
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = A.mat("su")
+	mi.position = Vector3(0, water_y, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 func _village_props() -> void:

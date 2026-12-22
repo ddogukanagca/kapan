@@ -37,6 +37,7 @@ func _ready() -> void:
 		Ayar.sunucu = opt.site
 	Net.bot_level = int(opt.get("level", 1))
 	Net.game_mode = str(opt.get("mode", "klasik"))
+	Net.kral_harita = str(opt.get("harita", ""))
 	var bn := int(opt.get("bots", 10))
 	Net.bot_ek = bn - 1
 	Net.bot_takim = [(bn + 1) / 2 - 1, bn / 2]

@@ -4,6 +4,16 @@ render_mode diffuse_burley, specular_disabled;
 // ve yavaş derlediği için tek dosya, ilk açılışı belirgin biçimde kısaltır.
 // tur: 0 voksel, 1 karakter, 2 yapı, 3 ada zemini, 4 harita zemini, 5 çimen, 6 düz renk (parçacık)
 #include "res://shaders/ortak.gdshaderinc"
+// karakter aydınlatması: tarayıcının çizicisi koyuları bastırdığı için orada daha çok açılır
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define ACMA 1.6
+#define TABAN vec3(0.045, 0.045, 0.05)
+#define ISIMA 0.45
+#else
+#define ACMA 1.3
+#define TABAN vec3(0.006)
+#define ISIMA 0.16
+#endif
 uniform int tur = 0;
 uniform float ruzgar = 0.0;
 uniform vec4 renk : source_color = vec4(1.0);
@@ -130,14 +140,19 @@ void fragment() {
 		ALBEDO = renk.rgb * COLOR.rgb * (1.0 - min(isik, 1.0));
 		EMISSION = renk.rgb * COLOR.rgb * isik;
 	} else {
-		vec3 c = dogrusal(COLOR.rgb) * mix(0.44, 1.0, clamp(COLOR.a, 0.0, 1.0));
+		// karakterde köşe karartması çok hafif: renkleri uzaktan seçilsin
+		vec3 c = dogrusal(COLOR.rgb) * mix(tur == 1 ? 0.86 : 0.55, 1.0, clamp(COLOR.a, 0.0, 1.0));
 		if (ruzgar > 0.0 && c.g > c.r * 1.15) c *= mix(vec3(0.72, 0.92, 0.86), vec3(1.45, 1.08, 0.60), ton.x);
 		if (tur == 1) {
 			float f = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 			if (gizli > 0.0 && bayer(FRAGCOORD.xy / 2.0) < gizli - f * f * 0.25) discard;
-			c *= boya.rgb * 1.3;
+			// koyu renkler açılır, gölgede de okunur
+			// açık renkler olduğu gibi kalır, yoksa beyaz kürk dümdüz parlar
+			float acik = smoothstep(0.12, 0.7, dot(c, vec3(0.3, 0.6, 0.1)));
+			c = mix(c * ACMA + TABAN, c * 0.92, acik) * boya.rgb;
+			AO = mix(0.88, 1.0, goge);
 			float r = f * f * f;
-			EMISSION = vec3(parlama * 0.9) + c * (r * 0.35 + 0.1) + vec3(0.30, 0.40, 0.52) * r * goge * (1.0 - gizli) + hale.rgb * hale.a * (r * 1.6 + 0.12);
+			EMISSION = vec3(parlama * 0.9) + c * (r * 0.35 + ISIMA * (1.0 - 0.8 * smoothstep(0.12, 0.7, dot(c, vec3(0.3, 0.6, 0.1))))) + vec3(0.30, 0.40, 0.52) * r * goge * (1.0 - gizli) + hale.rgb * hale.a * (r * 1.6 + 0.12);
 			c = mix(c, vec3(1.0), parlama);
 		}
 		ALBEDO = c;

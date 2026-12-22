@@ -357,7 +357,7 @@ func _top(S: Vector2) -> void:
 		_t(Vector2(S.x - 196, 58), "%d" % game.me.kills, 26, Ayar.C_GOLD, 2, true)
 		_t(Vector2(S.x - 226, 56), "Eleme", 17, Ayar.C_DIM, 2)
 	if Net.ping > 0:
-		_t(Vector2(S.x - 24, 94), "%d ms" % Net.ping, 14, Ayar.C_DIM if Net.ping < 160 else Ayar.C_RED.lightened(0.3), 2)
+		_t(Vector2(S.x - 24, 94), "%d ms%s" % [Net.ping, "  doğrudan" if Net.dogrudan() else ""], 14, Ayar.C_DIM if Net.ping < 160 else Ayar.C_RED.lightened(0.3), 2)
 	# kim kimi neyle: silahın resmi
 	var y := 124.0
 	for f in _feed:

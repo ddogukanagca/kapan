@@ -128,14 +128,20 @@ const MODE_INFO := {
 	salgin = "Enfekteler dokunarak bulaştırır. 4 dakika sağlam kalan kazanır.",
 	patates = "Bomba sendeyse birine dokunup geçir. Patlayan elenir.",
 	bayrak = "Karşı bayrağı al, üssüne getir. 3 bayrak kazanır.",
-	kral = "Kralın ortadaki tahtta 40 saniye dursun ya da karşı kralı düşürün. 2 tur alan kazanır.",
+	kral = "Kralın ışıklı tahtta durdukça puan alırsınız, taht 45 saniyede bir yer değiştirir. Karşı kralı düşürmek +10. 150 puan kazanır.",
 	kale = "Biri kaleyi savunur, diğeri sancağı almaya çalışır; sonra yer değişir.",
 	botlar = "Hep birlikte çiftliği 8 dalga haydut botlara karşı savunun.",
+}
+## Kral haritaları: lobide seçilir ya da rastgele gelir. taht: açılma noktalarının adları.
+const KRAL_HARITA := {
+	kanyon = {ad = "Kanyon", taht = ["Orta geçit", "Kuzey geçidi", "Güney geçidi"]},
+	tapinak = {ad = "Tapınak", taht = ["Piramidin tepesi", "Kuzey harabesi", "Güney harabesi"]},
+	saray = {ad = "Saray", taht = ["Taht salonu", "Çit bahçesi", "Havuzlu avlu"]},
 }
 ## Takım modlarının sayıları (saniye, metre, can).
 const TAKIM := {
 	bayrak = {ad = "Bayrak kapmaca", dogma = 12.0, hedef = 3, sure = 600.0, donus = 20.0, alma = 1.8, birakma = 3.0, tasiyan_hiz = 0.85},
-	kral = {ad = "Kral koruma", dogma = 10.0, hedef = 2, sure = 240.0, ara = 4.0, kral_can = 450.0, kral_eksik = 250.0, kral_zirh = 100.0, kral_iyi = 3.0, taht_r = 6.5, taht_sure = 40.0, aura_r = 12.0, aura_can = 4.0, aura_hasar = 1.15, kalkan_r = 14.0, kalkan_sure = 5.0, kalkan_azalt = 0.5, kalkan_bekleme = 22.0, cagri_bekleme = 40.0, alan_bas = 120.0, alan_son = 16.0, alan_hasar = 4.0, goster = 15.0, goster_sure = 3.0},
+	kral = {ad = "Kral koruma", dogma = 7.0, hedef = 150, sure = 480.0, taht_puan = 2.0, cekisme_puan = 1.0, odul = 10.0, tac_sure = 3.0, yer_sure = 45.0, yer_uyari = 10.0, firlat = 13.5, kral_can = 250.0, kral_can_kisi = 40.0, kral_eksik = 150.0, kral_zirh = 50.0, kral_iyi = 3.0, taht_r = 6.5, aura_r = 12.0, aura_can = 4.0, aura_hasar = 1.15, kalkan_r = 14.0, kalkan_sure = 5.0, kalkan_azalt = 0.5, kalkan_bekleme = 22.0, cagri_bekleme = 45.0},
 	kale = {ad = "Kale kuşatması", hazirlik = 60.0, sure = 300.0, ara = 4.0, alma = 30.0, hak = 4.0, dogma_savunan = 12.0, dogma_saldiran = 7.0, barikat = 3, barikat_dol = 18.0, barikat_azami = 16, barikat_can = 220.0, savunan_zirh = 50.0, kamp_z = 46.0},
 	botlar = {ad = "Botlara karşı", ilk_ara = 35.0, ara_sure = 24.0, dalga_sayi = 8, dogma = 8.0, can = 2, dalga_taban = 3.0, dalga_artis = 1.0, haydut_can = [50.0, 60.0, 65.0, 75.0, 80.0, 90.0, 95.0, 100.0], haydut_hasar = [0.3, 0.45, 0.65], dusurme = 0.35},
 }
@@ -149,7 +155,6 @@ const SETLER := [
 ]
 const SET_VARSAYILAN := 0
 const SET_ZIRH := 25.0
-const KRAL_SET := ["tabanca", "mermi", "mermi", "ilkyardim", "sargi", "sargi"]
 const BOTLAR_ILK := ["tabanca", "mermi", "sargi", "sargi"]
 ## Haydutların dalgalara göre silahları.
 const HAYDUT := [
