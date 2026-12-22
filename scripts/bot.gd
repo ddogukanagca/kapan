@@ -68,6 +68,11 @@ func sifirla() -> void:
 	_bag = null
 
 
+## p: 1/60 saniyelik adımdaki olasılık. Adım süresi değişse de saniyedeki olasılık aynı kalır.
+func _sans(p: float, dt: float) -> bool:
+	return randf() < 1.0 - pow(1.0 - minf(p, 1.0), dt * 60.0)
+
+
 func hurt_by(o: Fighter) -> void:
 	_hurt_from = o
 	if _enemy == null:
@@ -155,7 +160,7 @@ func _kova(dt: float) -> void:
 		var flat := Vector2(d.x, d.z).length()
 		# yakındaysa doğrudan üstüne, uzaktaysa yol bularak
 		if flat < 8.0 and absf(d.y) < 1.5 and game.clear_line(f.eye(), _prey.chest()):
-			var lead: Vector3 = _prey.global_position + _prey.velocity * clampf(flat / 7.0, 0.0, 0.5)
+			var lead: Vector3 = _prey.global_position + _prey.hiz() * clampf(flat / 7.0, 0.0, 0.5)
 			_steer(Vector2(lead.x, lead.z), true)
 			_check_stuck(dt)
 		else:
@@ -169,7 +174,7 @@ func _kova(dt: float) -> void:
 			f.position.y += 0.05
 			f._was_floor = false
 			f._dash = 0.0
-		if flat < Db.KOVA.dokun - 0.2 and absf(d.y) < 1.4 and f.fire_cd <= 0.0 and randf() < 0.5 + level * 0.2:
+		if flat < Db.KOVA.dokun - 0.2 and absf(d.y) < 1.4 and f.fire_cd <= 0.0 and _sans(0.5 + level * 0.2, dt):
 			f.aim_dir = Vector3(d.x, 0, d.z).normalized()
 			f.yaw = atan2(-d.x, -d.z)
 			f.in_fire_new = true
@@ -181,7 +186,7 @@ func _kova(dt: float) -> void:
 		f.in_sprint = true
 		if md.kind == "salgin":
 			# itme: çok yaklaşan kovalayanı it
-			if flat < Db.KOVA.it - 0.2 and absf(d.y) < 1.4 and f.fire_cd <= 0.0 and randf() < 0.3 + level * 0.25:
+			if flat < Db.KOVA.it - 0.2 and absf(d.y) < 1.4 and f.fire_cd <= 0.0 and _sans(0.3 + level * 0.25, dt):
 				f.aim_dir = Vector3(d.x, 0, d.z).normalized()
 				f.yaw = atan2(-d.x, -d.z)
 				f.in_fire_new = true
@@ -299,7 +304,7 @@ func _use_item(d: Vector3, flat: float) -> void:
 	match f.item:
 		"sakiz":
 			if flat > 4.0 and flat < 22.0 and game.clear_line(f.eye(), _threat.chest()):
-				var tp := _threat.chest() + _threat.velocity * (flat / Db.WEAPONS.sakiz.v)
+				var tp := _threat.chest() + _threat.hiz() * (flat / Db.WEAPONS.sakiz.v)
 				tp.y += flat * flat * Db.ARROW_G / (2.0 * Db.WEAPONS.sakiz.v * Db.WEAPONS.sakiz.v)
 				f.aim_dir = (tp - f.eye()).normalized()
 				f.yaw = atan2(-f.aim_dir.x, -f.aim_dir.z)
@@ -358,12 +363,12 @@ func _isle(dt: float) -> void:
 		_side_a = [-1.2, 1.2][randi() % 2]
 		f.in_jump = true
 	var a := atan2(-to.x, -to.z) + (_side_a if _side_t2 > 0.0 else 0.0)
-	f.yaw = lerp_angle(f.yaw, a, 0.15)
+	f.yaw = lerp_angle(f.yaw, a, 1.0 - exp(-dt * 9.8))
 	f.in_move = Vector2(0, 1.0 if f.mode == Rig.Mode.GROUND else clampf(l / 8.0, 0.0, 1.0))
 	f.in_sprint = true
 	# aynı çantaya koşanı bıçakla iter
 	for o in game.fighters:
-		if o != f and not o.picked and o.mode == Rig.Mode.GROUND and o.position.distance_to(f.position) < 1.9 and randf() < 0.03:
+		if o != f and not o.picked and o.mode == Rig.Mode.GROUND and o.position.distance_to(f.position) < 1.9 and _sans(0.03, dt):
 			f.aim_dir = (o.position - f.position).normalized()
 			f.in_fire_new = true
 
@@ -595,13 +600,13 @@ func _fight(dt: float) -> void:
 	if W.v > 0.0:
 		# önleme: mermi varana kadar hedefin gideceği yer ve merminin düşüşü
 		var ft: float = Db.flight(f.weapon(), dist)
-		var ev: Vector3 = _enemy.velocity if _enemy.local else _enemy._vel_net
+		var ev := _enemy.hiz()
 		to += Vector3(ev.x, 0, ev.z) * ft * [0.5, 0.8, 1.0][level]
 		to.y += 0.5 * (Db.ARROW_G if f.weapon() == "yay" else Db.BULLET_G) * ft * ft - tan(Db.zero_angle(f.weapon())) * dist
 	# nişan hatası zamanla azalır, hedef hızlıysa artar
 	if _err_t <= 0.0:
 		_err_t = 0.28
-		var e := deg_to_rad(ERR[level]) * (1.0 + 1.6 * exp(-_seen_t * 1.2)) * (1.0 + _enemy.velocity.length() * 0.05)
+		var e := deg_to_rad(ERR[level]) * (1.0 + 1.6 * exp(-_seen_t * 1.2)) * (1.0 + _enemy.hiz().length() * 0.05)
 		_err = Vector3(randfn(0, 1), randfn(0, 0.6), randfn(0, 1)) * tan(e) * dist * 0.55
 	var d := (to + _err - from).normalized()
 	f.aim_dir = f.aim_dir.slerp(d, 1.0 - exp(-dt * (9.0 + level * 3.0))).normalized() if f.aim_dir.dot(d) > -0.95 else d
@@ -639,7 +644,7 @@ func _fight(dt: float) -> void:
 			if _burst < -0.35:
 				_burst = randf_range(0.35, 0.9) if dist > 14.0 else 1.6
 			f.in_fire = _burst > 0.0
-		elif f.fire_cd <= 0.0 and randf() < [0.05, 0.12, 0.3][level]:
+		elif f.fire_cd <= 0.0 and _sans([0.05, 0.12, 0.3][level], dt):
 			f.in_fire_new = true
 
 
@@ -659,7 +664,7 @@ func _pick_weapon(dist: float) -> void:
 			bs = s
 			best = i
 	# arada bir bomba
-	if dist > 9.0 and dist < 24.0 and f.gren.el + f.gren.molotof > 0 and randf() < 0.004:
+	if dist > 9.0 and dist < 24.0 and f.gren.el + f.gren.molotof > 0 and _sans(0.004, get_physics_process_delta_time()):
 		f.gren_sel = "el" if f.gren.el > 0 else "molotof"
 		best = 3
 	if f.cur != best:
@@ -781,8 +786,9 @@ func _walk(dt: float, sprint: bool) -> void:
 
 func _steer(to: Vector2, sprint: bool) -> void:
 	var d := to - Vector2(f.position.x, f.position.z)
-	f.yaw = lerp_angle(f.yaw, atan2(-d.x, -d.y), 0.16)
-	f.pitch = lerpf(f.pitch, 0.0, 0.1)
+	var dt := get_physics_process_delta_time()
+	f.yaw = lerp_angle(f.yaw, atan2(-d.x, -d.y), 1.0 - exp(-dt * 10.5))
+	f.pitch = lerpf(f.pitch, 0.0, 1.0 - exp(-dt * 6.3))
 	var l := Basis(Vector3.UP, -f.yaw) * Vector3(d.x, 0, d.y).normalized()
 	f.in_move = Vector2(l.x, -l.z)
 	f.in_sprint = sprint

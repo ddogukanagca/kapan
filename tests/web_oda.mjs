@@ -27,7 +27,7 @@ await new Promise((r) => setTimeout(r, +sn * 500));
 if (kes) { console.log('hat kesiliyor', ((Date.now() - t0) / 1000).toFixed(1)); await p2.evaluate(() => window._pc.forEach((p) => p.close())); }
 await new Promise((r) => setTimeout(r, +sn * 500));
 await b2.close(); if (b1) await b1.close();
-const sec = (l) => l.map((x) => x[1]).filter((x) => /ELEME|SKOR|TUR|TAC|PUAN|DUSTU|TAHT/.test(x));
+const sec = (l) => l.map((x) => x[1]).filter((x) => /ELEME|ENFEKTE|SKOR|TUR|TAC|PUAN|DUSTU|TAHT/.test(x));
 const [a, b] = [sec(kayit.ev), sec(kayit.misafir)];
 console.log(`oda ${kod}  olay ev ${a.length} misafir ${b.length}`);
 const son = b.length ? b.map((x) => x.replace(/^[\d.]+ /, '')) : [];

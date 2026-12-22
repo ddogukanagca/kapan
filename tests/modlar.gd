@@ -20,13 +20,14 @@ func ok(name_: String, cond: bool, extra: Variant = "") -> void:
 
 
 func sec(t: float) -> void:
-	for i in ceili(t * 60.0):
+	for i in ceili(t * Engine.physics_ticks_per_second):
 		await get_tree().physics_frame
 
 
 func _ready() -> void:
 	seed(5)
-	Engine.physics_ticks_per_second = 60
+	# KAPAN_TIK=30: zayıf bilgisayardaki adım sayısıyla dener
+	Engine.physics_ticks_per_second = int(OS.get_environment("KAPAN_TIK")) if OS.has_environment("KAPAN_TIK") else 60
 	mod = OS.get_cmdline_user_args()[0]
 	Net.solo()
 	Net.game_mode = "salgin" if mod == "atlama" else mod

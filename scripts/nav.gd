@@ -88,11 +88,11 @@ func _near_open(bad: PackedByteArray, n: int, p: Vector2) -> int:
 	return 0
 
 
-func nearest(p: Vector2) -> Vector2i:
+func nearest(p: Vector2, en: int = 13) -> Vector2i:
 	var c := Vector2i(clampi(roundi(p.x), -R, R), clampi(roundi(p.y), -R, R))
 	if not g.is_point_solid(c):
 		return c
-	for r in range(1, 14):
+	for r in range(1, en + 1):
 		var best := Vector2i(9999, 0)
 		var bd := INF
 		for dx in range(-r, r + 1):
@@ -119,4 +119,6 @@ func path(a: Vector3, b: Vector3) -> PackedVector2Array:
 
 
 func reachable(p: Vector3, r: float) -> bool:
-	return Vector2(nearest(Vector2(p.x, p.z))).distance_to(Vector2(p.x, p.z)) < r
+	# r'den uzaktaki halkalar sonucu değiştirmez, aranmaz
+	var q := nearest(Vector2(p.x, p.z), ceili(r) + 1)
+	return not g.is_point_solid(q) and Vector2(q).distance_to(Vector2(p.x, p.z)) < r

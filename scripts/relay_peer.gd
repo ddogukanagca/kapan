@@ -50,6 +50,8 @@ func _poll() -> void:
 	var st := ws.get_ready_state()
 	if st == WebSocketPeer.STATE_OPEN and not _sent:
 		_sent = true
+		if not OS.has_feature("web"):
+			ws.set_no_delay(true)     # küçük iletiler birikmeden hemen gitsin
 		ws.send_text(JSON.stringify(_want))
 	while ws.get_available_packet_count() > 0:
 		var p := ws.get_packet()
@@ -117,7 +119,7 @@ func _sunucudan(hedef: int, kanal: int, b: PackedByteArray) -> Error:
 	if ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return ERR_UNAVAILABLE
 	# konumlar kayıpsız hatta birikmesin: tıkanınca yenisi gelir
-	if kanal == 2 and ws.get_current_outbound_buffered_amount() > 32768:
+	if kanal == 2 and ws.get_current_outbound_buffered_amount() > 12288:
 		return OK
 	var h := PackedByteArray()
 	h.resize(5)
@@ -138,7 +140,9 @@ func _hat_ac(es: int) -> Dictionary:
 		return {}
 	var h := {pc = pc, es = es,
 		kayipsiz = pc.create_data_channel("k", {negotiated = true, id = 1, ordered = true}),
-		hizli = pc.create_data_channel("h", {negotiated = true, id = 2, ordered = true, maxRetransmits = 0}),
+		# sırasız: kaybolan bir konum arkasından gelen tazesini bekletmez, eskiyi sıra sayısı eler
+		hizli = pc.create_data_channel("h", {negotiated = true, id = 2, ordered = false, maxRetransmits = 0}),
+		hizli_giden = 0, hizli_gelen = -1,
 		acik = false,         # kendi iletilerim bu hattan gidiyor
 		bekler = false,       # hat bırakıldı, eşin son aldığı sıra bekleniyor
 		olu = false, bildirdi = false, acildi = false, olum = 0, gonderilen = 0, alinan = 0, onay = 0, saklanan = [], kuyruk = [],
@@ -191,7 +195,13 @@ func _hatlar() -> void:
 			var p := z.get_packet()
 			h.ses = an
 			h.hizli_ses = an
-			_in.append([h.es, 2, p])
+			if p.size() < 2:
+				continue
+			var sira := p.decode_u16(0)
+			if h.hizli_gelen >= 0 and ((sira - int(h.hizli_gelen) - 1) & 0xffff) >= 0x7fff:
+				continue          # aynısı ya da daha yenisi geldi
+			h.hizli_gelen = sira
+			_in.append([h.es, 2, p.slice(2)])
 		var kopuk: bool = k.get_ready_state() >= WebRTCDataChannel.STATE_CLOSING or pc.get_connection_state() >= WebRTCPeerConnection.STATE_FAILED
 		if not h.acik and k.get_ready_state() == WebRTCDataChannel.STATE_OPEN and z.get_ready_state() == WebRTCDataChannel.STATE_OPEN:
 			# sunucudan giden son ileti bu işaret; karşı taraf sırayı ona göre korur
@@ -222,8 +232,13 @@ func _hattan(h: Dictionary, b: PackedByteArray, fast: bool) -> bool:
 		return false
 	if fast:
 		var z: WebRTCDataChannel = h.hizli
-		if z.get_buffered_amount() < 32768:
-			z.put_packet(b)
+		if z.get_ready_state() == WebRTCDataChannel.STATE_OPEN and z.get_buffered_amount() < 8192:
+			h.hizli_giden = (h.hizli_giden + 1) & 0xffff
+			var q := PackedByteArray()
+			q.resize(2)
+			q.encode_u16(0, h.hizli_giden)
+			q.append_array(b)
+			z.put_packet(q)
 		return true
 	h.gonderilen += 1
 	var p := PackedByteArray()
@@ -231,7 +246,10 @@ func _hattan(h: Dictionary, b: PackedByteArray, fast: bool) -> bool:
 	p.encode_u32(0, h.gonderilen)
 	p.append_array(b)
 	h.saklanan.append([h.gonderilen, p])
-	(h.kayipsiz as WebRTCDataChannel).put_packet(p)
+	# hat o anda kapandıysa saklananlar sunucudan yeniden yollanır (_geldi, 5)
+	var k: WebRTCDataChannel = h.kayipsiz
+	if k.get_ready_state() == WebRTCDataChannel.STATE_OPEN:
+		k.put_packet(p)
 	return true
 
 

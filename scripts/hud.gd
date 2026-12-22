@@ -40,6 +40,9 @@ var _race_good := false
 var _open := {}                  # sıradan çanta: {id, t}
 var _hints := 16.0
 var _warp := 0.0
+var _durbun := false
+var _maske: ArrayMesh
+var _maske_boy := Vector2.ZERO
 var _dr := 0.0
 var _mr := 0.0
 var _became := {}
@@ -257,13 +260,15 @@ func _process(dt: float) -> void:
 	else:
 		m.set_shader_parameter("renk", Color("d92a2a"))
 		m.set_shader_parameter("guc", _hurt + low * (0.55 + 0.12 * sin(Time.get_ticks_msec() * 0.007)))
-	# zayıf bilgisayarda yazılar 30, küçük harita 12 kez yenilenir; göz fark etmez
+	# zayıf bilgisayarda yazılar 15, küçük harita 10 kez yenilenir; isabet ve çanta oyunu hemen görünür
 	_dr += dt
 	_mr += dt
-	if Ayar.kalite > 0 or _dr > 0.033 or _hit > 0.8 or _warp > 0.0:
+	var hafif: bool = Ayar.kalite == 0 or Ayar.zayif
+	if not hafif or _dr > 0.06 or _hit > 0.8 or _warp > 0.0 or not _race.is_empty() or game.cam_ctl.scoped != _durbun:
 		_dr = 0.0
+		_durbun = game.cam_ctl.scoped
 		draw.queue_redraw()
-	if _mr > (0.08 if Ayar.kalite == 0 else 0.033):
+	if _mr > (0.095 if hafif else 0.033):
 		_mr = 0.0
 		map.queue_redraw()
 	# tarayıcıda Esc önce fareyi bırakır, tuş oyuna ulaşmaz: fare bırakılınca menüyü aç
@@ -565,20 +570,12 @@ func _cross(c: Vector2) -> void:
 
 
 func _scope(S: Vector2) -> void:
-	# basamaklı daire: piksel dürbün
 	var c := S * 0.5
 	var R := S.y * 0.44
-	var st := 8.0
-	var bl := Color(0.02, 0.03, 0.03, 1.0)
-	draw.draw_rect(Rect2(0, 0, S.x, c.y - R), bl)
-	draw.draw_rect(Rect2(0, c.y + R, S.x, S.y), bl)
-	var y := c.y - R
-	while y < c.y + R:
-		var dy := y + st * 0.5 - c.y
-		var hw := floorf(sqrt(maxf(R * R - dy * dy, 0.0)) / st) * st
-		draw.draw_rect(Rect2(0, y, c.x - hw, st + 0.5), bl)
-		draw.draw_rect(Rect2(c.x + hw, y, S.x - c.x - hw, st + 0.5), bl)
-		y += st
+	if _maske == null or _maske_boy != S:
+		_maske = _maske_kur(S, c, R)
+		_maske_boy = S
+	draw.draw_mesh(_maske, null, Transform2D.IDENTITY, Color(0.02, 0.03, 0.03, 1.0))
 	var l := Color(0.02, 0.03, 0.03, 0.85)
 	draw.draw_rect(Rect2(c.x - R, c.y - 1, R - 14, 2), l)
 	draw.draw_rect(Rect2(c.x + 14, c.y - 1, R - 14, 2), l)
@@ -586,6 +583,30 @@ func _scope(S: Vector2) -> void:
 	draw.draw_rect(Rect2(c - Vector2(2, 2), Vector2(4, 4)), Ayar.C_RED)
 	if _hit > 0.0:
 		draw.draw_rect(Rect2(c - Vector2(10, 10), Vector2(20, 20)), Color(Ayar.C_GOLD, _hit * 0.8), false, 3.0)
+
+
+## Dürbünün karanlık çevresi: basamaklı daire. Ekran boyu değişmedikçe bir kez kurulur.
+func _maske_kur(S: Vector2, c: Vector2, R: float) -> ArrayMesh:
+	var st := 8.0
+	var l: Array[Rect2] = [Rect2(0, 0, S.x, c.y - R), Rect2(0, c.y + R, S.x, S.y)]
+	var y := c.y - R
+	while y < c.y + R:
+		var dy := y + st * 0.5 - c.y
+		var hw := floorf(sqrt(maxf(R * R - dy * dy, 0.0)) / st) * st
+		l.append(Rect2(0, y, c.x - hw, st + 0.5))
+		l.append(Rect2(c.x + hw, y, S.x - c.x - hw, st + 0.5))
+		y += st
+	var V := PackedVector2Array()
+	for r in l:
+		var a := r.position
+		var b := r.end
+		V.append_array([a, Vector2(b.x, a.y), b, a, b, Vector2(a.x, b.y)])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 func _prompt(S: Vector2) -> void:

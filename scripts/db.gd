@@ -75,7 +75,7 @@ const WEAPONS := {
 	# Salgın eşyası: hasar vermez, vurduğu kovalayanı yavaşlatır.
 	sakiz = {ad="Sakız Tabancası", hasar=0.0, hiz=2.5, menzil=50.0, sarjor=3, sekme=0.3, dagilma=0.8, nisanli=0.3, kafa=1.0, oto=false, sarsinti=0.03, agir=1.0, v=60.0, sessiz=true},
 }
-## Silah mermisi bu mesafeye kadar anında ve düz gider (ilk sürümün hissi).
+## Silah mermisi bu mesafeye kadar anında ve düz gider.
 ## Ötesinde uçuş süresi ve düşüş başlar: çok uzaktakinin önüne ve üstüne nişan alınır.
 const INSTANT := 80.0
 const BULLET_G := 14.0

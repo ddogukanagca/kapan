@@ -247,8 +247,9 @@ func _physics_process(dt: float) -> void:
 	_move_bullets(dt)
 	if me.alive and not server:
 		_state_t += dt
-		if _state_t > 0.045:
-			_state_t = 0.0
+		var ara := 0.0333 if Net.sik() else 0.05
+		if _state_t > ara - 0.001:
+			_state_t = clampf(_state_t - ara, 0.0, ara * 0.5)
 			var a := PackedByteArray()
 			me.pack(a)
 			Net.to_server("c_state", [a], true)
@@ -259,8 +260,9 @@ func _physics_process(dt: float) -> void:
 func _server(dt: float) -> void:
 	_snap_t += dt
 	# doğrudan bağlantıda ve aynı ağda konumlar daha sık gider
-	if _snap_t > (0.032 if Net.sik() else 0.05):
-		_snap_t = 0.0
+	var ara := 0.0333 if Net.sik() else 0.05
+	if _snap_t > ara - 0.001:
+		_snap_t = clampf(_snap_t - ara, 0.0, ara * 0.5)
 		if Net.roster.size() > 1:
 			var a := PackedByteArray()
 			a.resize(5)
@@ -492,6 +494,7 @@ func s_begin(list: Array) -> void:
 func c_state(slot: int, a: PackedByteArray) -> void:
 	var f: Fighter = by_slot.get(slot)
 	if f and not f.local and a.size() == Fighter.PACK:
+		f.hat.geldi()
 		f.unpack(a, 0)
 
 

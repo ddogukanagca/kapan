@@ -8,7 +8,9 @@ const TONS := [Vector3(0.42, 0.46, 0.44), Vector3(0.48, 0.50, 0.46), Vector3(0.5
 const CICEK := ["fff6e4", "ffd84a", "f08aa8", "9aa6f0"]
 
 var world: Node3D
-var _cells := {}                 # Vector2i -> MultiMeshInstance3D
+var _cells := {}                 # Vector2i -> MultiMeshInstance3D (ot çıkmayan yerde null)
+var _yer := Vector2i(9999, 0)    # kameranın bulunduğu parça
+var _tamam := false              # çevredeki bütün parçalar hazır
 var _mesh: ArrayMesh
 var _radius := 48.0
 var _count := 340
@@ -44,8 +46,10 @@ func set_quality(k: int) -> void:
 	_count = [0, 300, 460][k]
 	A.mat("cim").set_shader_parameter("cim_uzak", maxf(_radius, 1.0))
 	for c in _cells.values():
-		c.queue_free()
+		if c:
+			c.queue_free()
 	_cells.clear()
+	_tamam = false
 
 
 func _process(_dt: float) -> void:
@@ -56,6 +60,11 @@ func _process(_dt: float) -> void:
 		return
 	var p := cam.global_position
 	var c0 := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	if c0 != _yer:
+		_yer = c0
+		_tamam = false
+	if _tamam:
+		return
 	var r := ceili(_radius / CELL)
 	var best := Vector2i.ZERO
 	var bd := INF
@@ -73,9 +82,11 @@ func _process(_dt: float) -> void:
 		_make(best)
 	for k in _cells.keys():
 		if Vector2(k - c0).length() * CELL > _radius + CELL * 1.6:
-			_cells[k].queue_free()
+			if _cells[k]:
+				_cells[k].queue_free()
 			_cells.erase(k)
-			break
+			return
+	_tamam = bd == INF
 
 
 func _make(k: Vector2i) -> void:
@@ -99,6 +110,9 @@ func _make(k: Vector2i) -> void:
 					break
 			if not inside:
 				ts.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.5)), Vector3(x, world.height(x, z) - 0.02, z) - c))
+	if ts.is_empty():
+		_cells[k] = null
+		return
 	var mi := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

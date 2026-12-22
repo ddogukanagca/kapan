@@ -583,7 +583,7 @@ func use_item(f: Node) -> void:
 		if f.fire_cd > 0.0:
 			return
 		var W: Dictionary = Db.WEAPONS.sakiz
-		f.fire_cd = 1.0 / W.hiz
+		f.fire_cd = f._atis_arasi(W)
 		var side: Vector3 = f.aim_dir.cross(Vector3.UP).normalized()
 		var up := side.cross(f.aim_dir)
 		var from: Vector3 = f.fire_from()

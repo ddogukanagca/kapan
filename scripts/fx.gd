@@ -140,7 +140,7 @@ func muzzle(pos: Vector3, dir: Vector3, big: bool) -> void:
 	light(pos, Color("ffc46a"), 2.2, 6.0, 0.07)
 
 
-## Namludan hedefe akan parlak iz (ilk sürümdeki gibi).
+## Namludan hedefe akan parlak iz.
 func tracer(a: Vector3, b: Vector3, big: bool) -> void:
 	var d := a.distance_to(b)
 	if d < 2.0:

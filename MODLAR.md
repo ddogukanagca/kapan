@@ -8,13 +8,13 @@ Her modda: koşarken Boşluk ile pencereden, çitten, kasadan atlanır (en çok 
 
 Mermi ve ok, kamera çizgisinin omuz hizasından çıkar: imleç neyi gösteriyorsa oraya gider (test: `tests/nisan.tscn`).
 
-Durum: [x] yapıldı, [ ] sırada. Sayılar `scripts/db.gd` (KOVA, SALGIN, PATATES, TAKIM, SETLER), haritalar `scripts/world_mod.gd`.
+Sayılar `scripts/db.gd` (KOVA, SALGIN, PATATES, TAKIM, SETLER), haritalar `scripts/world_mod.gd`.
 Test: `tests/modlar.tscn -- <mod>`, harita görüntüsü: `tests/goster_mod.gd`.
 
-## [x] Klasik
+## Klasik
 Adaya düşüş, ortadaki karakter çantaları, herkese yay, silahlar evlerde, daralan alan, son kalan kazanır.
 
-## [x] Salgın (yetenek yok, ada yok)
+## Salgın (yetenek yok, ada yok)
 - Harita: Kasaba. 32 ev, meydan, çıkmaz sokak yok. Çatıdan çatıya altı kalas; çatılara iki iskeleden ya da 15 evin
   arkasındaki duvar merdiveninden (yürüyerek, herkes 4,2 m/sn) çıkılır. Sokak engelleri ve altı sabit zıplama yastığı.
   Engelden kaçan x0,9, enfekte x1,12 sürede atlar (Patates'te bombacı x1,55).
@@ -36,14 +36,14 @@ Adaya düşüş, ortadaki karakter çantaları, herkese yay, silahlar evlerde, d
 - 4 dakika. Süre bitince sağ kalan sağlamlar, herkes enfekte olursa enfekteler kazanır.
 - Sonuç: kim kime bulaştırdı, ne kadar sağlam kaldı.
 
-## [x] Sıcak Patates (yalnız kovalamaca)
+## Sıcak Patates (yalnız kovalamaca)
 - Harita: Pazar yeri, iki halka tezgâh. Yaklaşık 55 m'lik çemberde başlar, her tur daralır. Yetenek, eşya ve itme yok.
 - Her turda kalanların 5'te 1'i (en az 1) rastgele bomba alır. Sayaç 18-22 sn, herkes görür, son 5 sn bip hızlanır.
 - Bombacı kırmızı parlar, tepesinde bomba, herkesin haritasında görünür. Nefesli hız Salgın'daki gibi.
 - Bombacı sol tıkla 1,6 m'deki birine bombayı geçirir; aynı kişiye 2 sn geri veremez.
 - Süre bitince bombacı elenir ve izler. 4 sn ara, yeni tur. Alan dışında 6 sn kalan elenir. Son kalan kazanır.
 
-## [x] Arkadaşlar botlara karşı
+## Arkadaşlar botlara karşı
 - Harita: Çiftlik. Çitli avlu, dört yol, çevrede silah evleri.
 - Gerçek oyuncular (istenirse bot yardımcılarla) aynı takımda; 8 dalga haydut gelir, 4. ve 8. dalgada reis.
 - İlk 35 sn ve dalga aralarında 24 sn evlerden silah toplanır; çantalar her arada yenilenir.
@@ -59,16 +59,15 @@ Adaya düşüş, ortadaki karakter çantaları, herkese yay, silahlar evlerde, d
 - Her takım modu için ayrı harita. Bayrak ve Kral haritaları birebir aynalı (evlerin içi dahil), yollar eşit.
 - Eksik takım 50 zırhla başlar ve %40 çabuk doğar.
 
-## [x] Bayrak kapmaca
+## Bayrak kapmaca
 - Harita: İkiz Vadi; kuzeyde kayalık sırt, ortada yıkık meydan, güneyde köy sokağı.
 - İki üs yaklaşık 110 m arayla. Karşı bayrağa dokunan alır; taşıyan %15 yavaş ve herkesin haritasında görünür.
 - Taşıyan ölünce bayrak düşer; kendi takımından biri dokunursa hemen, kimse dokunmazsa 20 sn sonra üssüne döner.
 - Kendi bayrağın yerindeyken getirirsen sayılır. 3 bayrak ya da 10 dk; berabere biterse ilk getiren kazanır.
 - Yeniden doğma 12 sn.
 
-## [x] Kral koruma
-(0.6'da baştan yapıldı: turlu ve tek tahtlı eski hali sıkıcı bulundu.)
-- Tur yok, maç kesintisiz: 150 puana ilk ulaşan ya da 8 dakika sonunda önde olan kazanır. Bot maçları 3-5 dakika sürüyor.
+## Kral koruma
+- Tur yok, maç kesintisiz: 150 puana ilk ulaşan ya da 8 dakika sonunda önde olan kazanır.
 - Üç taht var, aynı anda biri açık (ışık sütunu). 45 saniyede bir yer değiştirir, yenisi 10 saniye önceden haber verilir.
 - Kral açık tahtın halkasında (6,5 m) dururken saniyede 2 puan. Halkada düşman varsa: bizimkiler kalabalıksa 1 puan, değilse çekişmeli.
   İki kral birden halkadaysa kimse alamaz.
@@ -82,9 +81,8 @@ Adaya düşüş, ortadaki karakter çantaları, herkese yay, silahlar evlerde, d
   - Kanyon: nehir, üç kara geçidi, iki asma köprü. Nehirden yavaş ama gizli geçilir.
   - Tapınak: üç katlı piramit, tepede taht. Rüzgâr taşları ikinci kata fırlatır. İki yanda harabeler.
   - Saray: sütunlu taht salonu, üstünden atlanan çit bahçesi, havuzlu avlu.
-- Ölçüm: eşit takımlarla 42 bot maçı, 22 Mavi / 20 Kırmızı.
 
-## [x] Kale kuşatması
+## Kale kuşatması
 - Harita: tepede surlu köy; ana kapı, iki yan gedik, iki köşe yıkığı.
 - Savunanlar köyde 60 sn hazırlanır, herkese 3 duvar (220 can). Duvar hakkı maç boyunca 18 sn'de bir dolar,
   sahada en çok 16 duvar durur. Savunan 50 zırhla başlar.
@@ -92,13 +90,12 @@ Adaya düşüş, ortadaki karakter çantaları, herkese yay, silahlar evlerde, d
 - Saldıranların ortak can havuzu (kişi başına 4) var, 7 sn'de kampta doğarlar; savunanlar 12 sn'de köyde doğar.
 - Saldırı en çok 5 dk, sonra taraflar değişir. Sancağı daha kısa sürede alan, alınamazsa daha çok ilerleyen kazanır.
 
-## [x] Sniper (takımlı `awp`, herkes tek `awptek`)
+## Sniper (takımlı `awp`, herkes tek `awptek`)
 - Haritalar: Kum Tapınağı, Kar Kalesi (`Db.AWP_HARITA`), lobide seçilir ya da rastgele. Herkes tek sürümünde ek duvar var.
 - Yalnız sniper (5 mermi, bol yedek) ve bıçak. Yetenek, bomba, can eşyası, silah atma yok.
 - Ölen tur bitene kadar bekler, takım arkadaşını (herkes tekte herkesi) izler. Tur bitince herkes geri doğar, 3 sn donuk bekler.
 - Takımlı: karşı takım bitince tur alınır. Süre (120 sn) dolarsa çok kişisi kalan alır, eşitse kimse almaz. 7 tur, en çok 13.
 - Herkes tek: son kalan turu alır, süre dolarsa kimse almaz. 5 tur, en çok 13; eşitlikte çok vuran kazanır.
 - Turun son 25 sn'sinde herkes haritada görünür. Takım arkadaşına zarar yok, tur arasında ölünmez.
-- Tek mermi neresine değerse düşürür, kullanıcı kararı (`TAKIM.awp.tek_atis`).
-- Kod: `scripts/mode_awp.gd`, `scripts/world_awp.gd`. Seçilmeyen beş harita (Sandık Tarlası, Tren Garı, Liman, Tuzlu İskele,
-  Güneşli Teraslar) dosyada durur, oyunda çıkmaz. Ölçüm: `tests/goster_awp.gd -- <klasör> <harita> [tek] olc`.
+- Tek mermi neresine değerse düşürür (`TAKIM.awp.tek_atis`).
+- Kod: `scripts/mode_awp.gd`, `scripts/world_awp.gd`. Ölçüm: `tests/goster_awp.gd -- <klasör> <harita> [tek] olc`.

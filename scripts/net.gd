@@ -35,7 +35,7 @@ var upnp_state := ""
 var rooms := {}                 # bulunan odalar: adres -> {ad, sayi, port, t}
 var room_code := ""             # site odasının kodu (5 harf)
 var room_ready_print := false   # testler: kodu yazdır
-var lag := 0.12                 # konumları bu kadar geriden göster (sn), hatta göre ayarlanır
+var hat := Hat.new()            # oda sahibinden bana gelen konumların düzeni
 var ping := 0
 var last_heard := 0
 
@@ -46,9 +46,7 @@ var _udp_in: PacketPeerUDP
 var _tick := 0.0
 var _upnp: UPNP
 var _thread: Thread
-var _gap := 0.05
-var _jit := 0.02
-var _last_snap := 0
+
 var _ping_t := 0.0
 
 
@@ -216,7 +214,8 @@ func leave() -> void:
 	roster = []
 	room_code = ""
 	local_code = ""
-	lag = 0.12
+	hat = Hat.new()
+	last_heard = 0
 	ping = 0
 	_udp_out = null
 	if _upnp:
@@ -557,8 +556,6 @@ func _up(m: String, a: Array) -> void:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 2)
 func _up_fast(m: String, a: Array) -> void:
-	if roster.size() == 2:
-		_measure()
 	_up_any(m, a)
 
 
@@ -570,7 +567,8 @@ func _down(m: String, a: Array) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _down_fast(m: String, a: Array) -> void:
-	_measure()
+	last_heard = Time.get_ticks_msec()
+	hat.geldi()
 	if is_instance_valid(game) and m.begins_with("s_"):
 		game.callv(m, a)
 
@@ -654,16 +652,22 @@ func stop_search() -> void:
 	_udp_in = null
 
 
-## Paketlerin geliş aralığı ne kadar oynaksa görüntü o kadar geriden gelir; takılma yerine akıcılık.
-func _measure() -> void:
-	var now := Time.get_ticks_msec()
-	last_heard = now
-	if _last_snap > 0:
-		var g := minf((now - _last_snap) * 0.001, 1.0)
-		_gap = lerpf(_gap, g, 0.05)
-		_jit = lerpf(_jit, absf(g - _gap), 0.06)
-		lag = move_toward(lag, clampf(_gap * 1.4 + _jit * 2.5 + 0.02, 0.06, 0.45), 0.004)
-	_last_snap = now
+## Tek bir hattan gelen konumların düzeni. Geliş aralığı ne kadar oynaksa görüntü o kadar
+## geriden gelir; takılma yerine akıcılık.
+class Hat:
+	var pay := 0.12             # konumlar bu kadar geriden gösterilir (sn)
+	var _ara := 0.05
+	var _oynak := 0.02
+	var _son := 0
+
+	func geldi() -> void:
+		var an := Time.get_ticks_msec()
+		if _son > 0:
+			var g := minf((an - _son) * 0.001, 0.5)
+			_ara = lerpf(_ara, g, 0.05)
+			_oynak = lerpf(_oynak, absf(g - _ara), 0.06)
+			pay = move_toward(pay, clampf(_ara * 1.2 + _oynak * 2.2 + 0.01, 0.045, 0.4), 0.004)
+		_son = an
 
 
 @rpc("any_peer", "call_remote", "unreliable", 2)
@@ -675,7 +679,7 @@ func _ping(ms: int) -> void:
 func _pong(ms: int) -> void:
 	ping = int(lerpf(float(ping), float(Time.get_ticks_msec() - ms), 0.4)) if ping > 0 else Time.get_ticks_msec() - ms
 	if room_ready_print or (is_instance_valid(game) and game.log_on):
-		print("BAG %d ms, dogrudan %s, goruntu payi %d ms" % [Time.get_ticks_msec() - ms, dogrudan(), lag * 1000.0])
+		print("BAG %d ms, dogrudan %s, goruntu payi %d ms" % [Time.get_ticks_msec() - ms, dogrudan(), hat.pay * 1000.0])
 
 
 func _process(dt: float) -> void:

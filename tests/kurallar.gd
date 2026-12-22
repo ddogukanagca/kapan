@@ -22,14 +22,14 @@ func ok(name_: String, cond: bool, extra: Variant = "") -> void:
 
 ## Fizik karesiyle bekler; testler makine hızından etkilenmez.
 func sec(t: float) -> void:
-	for i in ceili(t * 60.0):
+	for i in ceili(t * Engine.physics_ticks_per_second):
 		await get_tree().physics_frame
 
 
 func _ready() -> void:
 	seed(5)
 	# zaman ölçeği 1 kalır, yalnızca saniyedeki kare sayısı artar
-	Engine.physics_ticks_per_second = 60
+	Engine.physics_ticks_per_second = int(OS.get_environment("KAPAN_TIK")) if OS.has_environment("KAPAN_TIK") else 60
 	_code_tests()
 	_table_tests()
 	Net.solo()
@@ -244,7 +244,7 @@ func _shoot() -> void:
 	var t0 := Engine.get_physics_frames()
 	while bl.d < 200.0 and g.bullets.has(bl):
 		await get_tree().physics_frame
-	var tt := (Engine.get_physics_frames() - t0) / 60.0
+	var tt := (Engine.get_physics_frames() - t0) / float(Engine.physics_ticks_per_second)
 	ok("tüfek mermisi 80 m düz, 200 metrede düşüyor", from.y - bl.p.y > 0.25 and from.y - bl.p.y < 1.5, "%.2f m düşüş, %.2f sn uçuş" % [from.y - bl.p.y, tt])
 	g.show_shot(a, "yay", from, PackedVector3Array([Vector3(0, 0, -1)]))
 	bl = g.bullets.back()

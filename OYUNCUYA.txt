@@ -1,4 +1,4 @@
-KAPAN - 20 kişiye kadar çanta kapma ve hayatta kalma oyunu
+KAPAN - 20 kişiye kadar arkadaş oyunu. Modu oda sahibi seçer; aşağıdaki maç anlatımı Klasik içindir.
 
 TARAYICIDAN: Oda sahibinin gönderdiği bağlantıya tıkla, adını yaz, "Odaya gir" de.
              İndirme ve kurulum yok. Chrome veya Edge önerilir.
@@ -22,4 +22,4 @@ Sol tık ateş      Sağ tık nişan    R doldur                  1 2 3 silah
 Q kendi yeteneğin                  E bulduğun yetenek        F can yenile
 Tab oyuncu listesi                 Esc menü
 
-YAVAŞ ÇALIŞIYORSA: Ayarlar > Görüntü > Grafik: Hafif. (Oyun gerekirse kendisi de düşürür.)
+YAVAŞ ÇALIŞIYORSA: Ayarlar > Görüntü > Grafik: Düşük. (Oyun gerekirse kendisi de düşürür.)

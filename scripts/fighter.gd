@@ -48,6 +48,8 @@ var ab2 := ""                         # çantadan çıkan yetenek
 var ab2_n := 0
 var ab_gap := 0.0                     # iki yetenek arası ortak bekleme
 
+var hat := preload("res://scripts/net.gd").Hat.new()   # oda sahibinde: bu oyuncudan gelen konumların düzeni
+var _dur_n := 0
 var fire_cd := 0.0
 var reload_t := 0.0
 var reload_max := 1.0
@@ -204,6 +206,11 @@ func fire_from() -> Vector3:
 ## Düşüşü karşılayan kaldırma açısı: mermi ve ok, imlecin gösterdiği uzaklıkta tam hedefe varır.
 func zero(w: String) -> float:
 	return Db.zero_angle(w, aim_uzak if aim_uzak > 0.0 else 25.0)
+
+
+## Şu anki hız; başka bilgisayardaki oyuncunun hızı ağdan gelir.
+func hiz() -> Vector3:
+	return velocity if local else _vel_net
 
 
 func chest() -> Vector3:
@@ -423,7 +430,8 @@ func _simulate(dt: float) -> void:
 				_tirman(dir)
 			_fall_v = minf(velocity.y, 0.0)
 			var pre := _fall_v
-			move_and_slide()
+			if not _duruyor():
+				move_and_slide()
 			if is_on_floor() and not _was_floor:
 				_land(-pre)
 			_was_floor = is_on_floor()
@@ -441,6 +449,13 @@ func _simulate(dt: float) -> void:
 	if position.y < gy - 1.5:
 		position.y = gy + 0.3
 		velocity.y = 0.0
+
+
+## Yerde kıpırdamadan duran için çarpışma hesabı atlanır; altındaki zemin kalkmış olabilir diye
+## saniyede birkaç kez yine de bakılır.
+func _duruyor() -> bool:
+	_dur_n += 1
+	return _dur_n % 6 != 0 and _was_floor and velocity.length_squared() < 0.0004 and is_on_floor()
 
 
 ## Duvar merdiveni: üstüne yürüyünce çıkılır, tepede çatıya adım atılır.
@@ -521,7 +536,10 @@ func super_jump() -> void:
 
 func _actions(dt: float) -> void:
 	var rage: float = Db.ABILITIES.ofke.doldur if has_eff("ofke") else 1.0
-	fire_cd = maxf(fire_cd - dt, 0.0)
+	# yalnız sürenin dolduğu adımda eksiye iner: artan süre sonraki atıştan düşülür (_atis_arasi)
+	fire_cd = fire_cd - dt if fire_cd > 0.0 else 0.0
+	if absf(fire_cd) < 0.0001:
+		fire_cd = 0.0          # küsurat artığı bir adım geciktirmesin
 	ab_cd = maxf(ab_cd - dt, 0.0)
 	ab_gap = maxf(ab_gap - dt, 0.0)
 	bloom = maxf(bloom - dt * 5.0, 0.0)
@@ -669,6 +687,12 @@ func drop_gun() -> void:
 	game.inv_changed(self)
 
 
+## İki atış arası. Adım sayısı düşük bilgisayarda da silah aynı hızda atsın diye 1/60'ın katına
+## yuvarlanır, artan süre sonraki atıştan düşülür.
+func _atis_arasi(W: Dictionary) -> float:
+	return ceilf(60.0 / W.hiz - 0.001) / 60.0 + minf(fire_cd, 0.0)
+
+
 func _try_fire(w: String) -> void:
 	var W: Dictionary = Db.WEAPONS[w]
 	if fire_cd > 0.0 or reload_t > 0.0 or (not W.oto and not in_fire_new):
@@ -676,7 +700,7 @@ func _try_fire(w: String) -> void:
 	if game.kova and not game.kova.can_swing(self):
 		return
 	if w == "bicak":
-		fire_cd = 1.0 / W.hiz
+		fire_cd = _atis_arasi(W)
 		_press = 0.0
 		_melee(W)
 		return
@@ -689,7 +713,7 @@ func _try_fire(w: String) -> void:
 		return
 	g.mag -= 1
 	_press = 0.0
-	fire_cd = 1.0 / W.hiz
+	fire_cd = _atis_arasi(W)
 	hot = 1.2
 	var from := fire_from()
 	var dirs := PackedVector3Array()
@@ -921,7 +945,7 @@ func start_eff(k: String, t: float) -> void:
 func _eff_end(k: String) -> void:
 	if k == "gorunmez":
 		rig.hide_to(0.0)
-	elif k in ["kabuk", "ofke", "sifa", "sessiz"]:
+	elif k in ["kabuk", "ofke", "sifa", "sessiz", "zirh"]:
 		rig.glow(Color(0, 0, 0, 0))
 	elif k == "isaret":
 		rig.mark(false)
@@ -1040,8 +1064,8 @@ func unpack(b: PackedByteArray, o: int) -> void:
 func _remote() -> void:
 	if _buf.is_empty():
 		return
-	# hat dalgalıysa gecikme payı büyür (Net.lag), takılma yerine küçük bir gecikme olur
-	var t: float = Time.get_ticks_msec() * 0.001 - Net.lag
+	# hat dalgalıysa gecikme payı büyür (Hat.pay), takılma yerine küçük bir gecikme olur
+	var t: float = Time.get_ticks_msec() * 0.001 - (hat.pay if game.server else Net.hat.pay)
 	while _buf.size() > 2 and _buf[1][0] <= t:
 		_buf.pop_front()
 	var p: Vector3 = _buf[0][1]
@@ -1080,7 +1104,7 @@ func _process(dt: float) -> void:
 			skip = 8
 		elif far:
 			skip = 3 if Ayar.kalite > 0 else 5
-		elif Ayar.kalite == 0 and not mine:
+		elif (Ayar.kalite == 0 or Ayar.zayif) and not mine:
 			skip = 2
 		if skip > 1:
 			_lod_n += 1

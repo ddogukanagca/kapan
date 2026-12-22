@@ -19,6 +19,12 @@ var _shot_t := 0.0
 var _shot_n := 0
 var _life := 0.0
 var _olc := 0.0
+var _kareler: Array[float] = []   # olc: son karelerin süresi
+var _son_kare := 0
+var _adim_t := 0.0
+var _adim_n := 0
+var _iyi := 0
+var _donus := 0
 var _fps_t := -4.0
 var _fps_n := 0
 
@@ -31,10 +37,16 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		_web_options()
 	Net.my_name = opt.get("ad", Ayar.ad)
-	pass
 	Net.local_only = opt.has("yerel")
 	if opt.has("site"):
 		Ayar.sunucu = opt.site
+	if opt.has("tik"):
+		Engine.physics_ticks_per_second = int(opt.tik)
+		Ayar.zayif = int(opt.tik) < 60
+	if opt.has("kalite"):
+		Ayar.kalite = int(opt.kalite)
+		Ayar.otomatik = false
+		Ayar.apply()
 	Net.bot_level = int(opt.get("level", 1))
 	Net.game_mode = str(opt.get("mode", "klasik"))
 	Net.kral_harita = str(opt.get("harita", ""))
@@ -142,6 +154,7 @@ func _on_start(cfg: Dictionary) -> void:
 	game.loading.connect(func(k: float) -> void:
 		(cover.get_child(1) as Label).text = "Harita kuruluyor  %%%d" % int(k * 100.0))
 	add_child(game)
+	_donus = 0
 	_fps_t = 0.0
 	_fps_n = 0
 
@@ -175,6 +188,37 @@ func _cover(s: String) -> CanvasLayer:
 	return l
 
 
+## Hareket hesabı saniyede 60 adımdır. Kare hızı 45'in altında kalırsa 30'a iner: yoksa her karede
+## iki üç adım birden hesaplanır ve oyun daha da yavaşlar. Görüntü arada yumuşatılır.
+func _adim_ayari(dt: float) -> void:
+	if game == null or not game.started or opt.has("tik"):
+		return
+	_adim_t += dt
+	_adim_n += 1
+	if _adim_t < 2.0:
+		return
+	var fps := _adim_n / _adim_t
+	_adim_t = 0.0
+	_adim_n = 0
+	if not Ayar.zayif:
+		if fps < 45.0:
+			_zayif(true)
+	else:
+		# düzelirse geri döner, ama sürekli gidip gelmesin
+		_iyi = _iyi + 1 if fps > 55.0 else 0
+		if _iyi >= 5 and _donus < 2:
+			_donus += 1
+			_zayif(false)
+
+
+func _zayif(z: bool) -> void:
+	Ayar.zayif = z
+	_iyi = 0
+	Engine.physics_ticks_per_second = 30 if z else 60
+	if opt.has("log") or opt.has("olc"):
+		print("ADIM ", Engine.physics_ticks_per_second)
+
+
 ## Zayıf bilgisayar: maç sırasında kare hızı düşük kalırsa grafiği kendisi hafifletir.
 func _auto_quality(dt: float) -> void:
 	if not Ayar.otomatik or game == null or not game.started or Ayar.kalite == 0 or opt.has("shots"):
@@ -185,7 +229,8 @@ func _auto_quality(dt: float) -> void:
 		var fps := _fps_n / _fps_t
 		_fps_t = 0.0
 		_fps_n = 0
-		if fps < 38.0:
+		# kareyi kendisi 30'a sınırlayan oyuncunun grafiği düşürülmez
+		if fps < (38.0 if Engine.max_fps == 0 else minf(38.0, Engine.max_fps * 0.75)):
 			Ayar.kalite -= 1
 			Ayar.apply()
 			game.hud.msg("Akıcılık için grafik hafifletildi.", Ayar.C_DIM)
@@ -290,12 +335,32 @@ func _icon(n: String, size: Vector2i) -> SubViewport:
 func _process(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.001)
 	_life += real
-	_auto_quality(real)
+	# gerçek saat: Godot uzun karelerin süresini kısaltıp bildirir
+	var an := Time.get_ticks_msec()
+	var bosluk := an - _son_kare
+	_son_kare = an
+	if bosluk > 500:
+		# sekme arkada kaldı: bu boşluk düşük kare hızı sayılmaz
+		_adim_t = 0.0
+		_adim_n = 0
+		_fps_t = 0.0
+		_fps_n = 0
+	else:
+		_adim_ayari(real)
+		_auto_quality(real)
 	if opt.has("olc"):
+		_kareler.append(real * 1000.0)
 		_olc += real
 		if _olc > 3.0:
 			_olc = 0.0
-			print("OLCUM fps %d kare %.1f ms fizik %.1f ms cizim %d nesne %d kalite %d evre %d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Ayar.kalite, game.phase if game else -1])
+			_kareler.sort()
+			var n := _kareler.size()
+			var top := 0.0
+			for k in _kareler:
+				top += k
+			# yavas: karelerin en kötü %5'i bu süreden uzun
+			print("OLCUM fps %.0f ort %.1f ms yavas %.1f ms en %.0f ms islem %.1f fizik %.1f cizim %d nesne %d kalite %d evre %d" % [n * 1000.0 / top, top / n, _kareler[int(n * 0.95)], _kareler[-1], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Ayar.kalite, game.phase if game else -1])
+			_kareler.clear()
 	if opt.has("quit-after") and _life > float(opt["quit-after"]):
 		print("SURE DOLDU")
 		get_tree().quit()
@@ -305,7 +370,7 @@ func _process(dt: float) -> void:
 			_shot_t = 0.0
 			get_viewport().get_texture().get_image().save_png("%s/o%02d.png" % [opt.shots, _shot_n])
 			_shot_n += 1
-			print("GECIKME payi %.3f ping %d" % [Net.lag, Net.ping])
+			print("GECIKME payi %.3f ping %d" % [Net.hat.pay, Net.ping])
 			print("FPS ", Engine.get_frames_per_second(), " ucgen ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 
 

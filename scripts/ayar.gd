@@ -35,6 +35,8 @@ var piksel := 0          # 0 net, 1 ince piksel, 2 iri piksel
 var sarsinti := 1.0
 var tam_ekran := false
 
+var zayif := false       # kare hızı düşük (kaydedilmez, main.gd ölçer): görünmeyen işler seyrekleşir
+
 var theme: Theme
 var font: Font
 var font_px: Font
