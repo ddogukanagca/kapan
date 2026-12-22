@@ -21,7 +21,7 @@ float karma(vec2 p) {
 }
 float gurultu(vec2 p) {
 	vec2 i = floor(p);
-	vec2 f = fract(p);
+	vec2 f = p - i;  // fract(p) tam sayı sınırında floor ile çelişip tek sütunluk kırık yapabiliyor
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(karma(i), karma(i + vec2(1, 0)), f.x), mix(karma(i + vec2(0, 1)), karma(i + vec2(1, 1)), f.x), f.y);
 }
