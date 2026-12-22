@@ -311,6 +311,8 @@ func set_mode(m: String) -> void:
 		return
 	var eski := game_mode
 	game_mode = m
+	if not kral_harita in Db.HARITALAR.get(m, {}):
+		kral_harita = ""
 	if m != eski and room_code + local_code == "":
 		bot_sifirla(true)
 	_push_roster()
@@ -322,7 +324,7 @@ func kapasite() -> int:
 
 
 func takimli() -> bool:
-	return game_mode in ["bayrak", "kral", "kale"]
+	return game_mode in ["bayrak", "kral", "kale", "awp"]
 
 
 ## Lobide takım seçimi (0 mavi, 1 kırmızı).
@@ -432,7 +434,7 @@ func start_match(seed_: int = 0) -> void:
 		if tm >= 0:
 			b.takim = tm
 		list.append(b)
-	if game_mode in Db.TAKIM_MODLARI:
+	if game_mode in Db.TAKIM_MODLARI and game_mode != "awptek":
 		var neden := _takimlar(list)
 		if neden != "":
 			failed.emit(neden)
@@ -454,8 +456,11 @@ func start_match(seed_: int = 0) -> void:
 			no += 1
 	list.sort_custom(func(a, b): return a.slot < b.slot)
 	_cfg = {seed = seed_ if seed_ != 0 else randi() & 0x7fffffff, list = list, level = bot_level, test = seed_ != 0, mode = game_mode}
-	if game_mode == "kral":
-		var l: Array = Db.KRAL_HARITA.keys()
+	if game_mode == "awptek":
+		for r in list:
+			r.takim = r.slot
+	if game_mode in Db.HARITALAR:
+		var l: Array = Db.HARITALAR[game_mode].keys()
 		_cfg.harita = kral_harita if kral_harita in l else l[(_cfg.seed / 7) % l.size()]
 	if room_code != "":
 		multiplayer.multiplayer_peer.tell({t = "durum", macta = true})

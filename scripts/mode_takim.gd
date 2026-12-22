@@ -110,6 +110,15 @@ func _yer3(p: Vector2) -> Vector3:
 	return Vector3(p.x, game.world.height(p.x, p.y) + 0.1, p.y)
 
 
+## Yeteneksiz, tek silahlı mod mu? (mode_awp.gd)
+func sade() -> bool:
+	return false
+
+
+func tekli() -> bool:
+	return false
+
+
 func spots(n: int, _seed: int) -> Array:
 	var c := [0, 0]
 	var out: Array = []

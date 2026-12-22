@@ -15,13 +15,14 @@ Test: `tests/modlar.tscn -- <mod>`, harita görüntüsü: `tests/goster_mod.gd`.
 Adaya düşüş, ortadaki karakter çantaları, herkese yay, silahlar evlerde, daralan alan, son kalan kazanır.
 
 ## [x] Salgın (yetenek yok, ada yok)
-- Harita: Kasaba. 32 ev, meydan, çıkmaz sokak yok. Çatıdan çatıya kapalı parkur turu, dört iskele, sokak
-  engelleri ve altı sabit zıplama yastığı. Kaçan engelden çabuk (x0,9), kovalayan yavaş (x1,55) atlar.
+- Harita: Kasaba. 32 ev, meydan, çıkmaz sokak yok. Çatıdan çatıya altı kalas; çatılara iki iskeleden ya da 15 evin
+  arkasındaki duvar merdiveninden (yürüyerek, herkes 4,2 m/sn) çıkılır. Sokak engelleri ve altı sabit zıplama yastığı.
+  Engelden kaçan x0,9, enfekte x1,12 sürede atlar (Patates'te bombacı x1,55).
 - Herkes yaklaşık 110 m'lik çemberde rastgele yere ışınlanır, karakter görünüşü rastgeledir, yetenek yoktur.
 - İlk 15 sn kaçma süresi. Sonra her 8 kişiden 1'i (en az 1) rastgele enfekte olur, 2,5 sn dönüşür. Enfekteler yeşil parlar.
 - Kovalayan (enfekte) sol tıkla 1,5 m'deki sağlama dokunur; o da enfekte olur (2 sn sendeler), dokunan 1,2 sn yavaşlar.
   Oda sahibi uzaklığı küçük payla yeniden denetler.
-- Kovalayanın nefesi: dolu nefesle en çok 3,5 sn %10 (patateste %15) daha hızlı koşar, nefes 7 sn'de dolar.
+- Kovalayanın nefesi: dolu nefesle en çok 4,5 sn (patateste 3,5 sn) %10 (patateste %15) daha hızlı koşar, nefes 7 sn'de dolar.
 - Sağlam sol tıkla 1,5 m iter (3 sn bekleme, itilen 1,4 sn sendeler, 2 sn itilemez).
 - Sağlamlar eşya toplar (tek eşya taşır, Q ile kullanır, T ile yerdekiyle değiştirir). Kovalayan eşya alamaz.
   - Sakız tabancası: 3 atış, vurulan kovalayan 2,5 sn yavaşlar.
@@ -90,3 +91,14 @@ Adaya düşüş, ortadaki karakter çantaları, herkese yay, silahlar evlerde, d
 - Saldıranlar sancak halkasında toplam 30 sn durarak sancağı alır; halkada savunan varsa sayaç durur.
 - Saldıranların ortak can havuzu (kişi başına 4) var, 7 sn'de kampta doğarlar; savunanlar 12 sn'de köyde doğar.
 - Saldırı en çok 5 dk, sonra taraflar değişir. Sancağı daha kısa sürede alan, alınamazsa daha çok ilerleyen kazanır.
+
+## [x] Sniper (takımlı `awp`, herkes tek `awptek`)
+- Haritalar: Kum Tapınağı, Kar Kalesi (`Db.AWP_HARITA`), lobide seçilir ya da rastgele. Herkes tek sürümünde ek duvar var.
+- Yalnız sniper (5 mermi, bol yedek) ve bıçak. Yetenek, bomba, can eşyası, silah atma yok.
+- Ölen tur bitene kadar bekler, takım arkadaşını (herkes tekte herkesi) izler. Tur bitince herkes geri doğar, 3 sn donuk bekler.
+- Takımlı: karşı takım bitince tur alınır. Süre (120 sn) dolarsa çok kişisi kalan alır, eşitse kimse almaz. 7 tur, en çok 13.
+- Herkes tek: son kalan turu alır, süre dolarsa kimse almaz. 5 tur, en çok 13; eşitlikte çok vuran kazanır.
+- Turun son 25 sn'sinde herkes haritada görünür. Takım arkadaşına zarar yok, tur arasında ölünmez.
+- Tek mermi neresine değerse düşürür, kullanıcı kararı (`TAKIM.awp.tek_atis`).
+- Kod: `scripts/mode_awp.gd`, `scripts/world_awp.gd`. Seçilmeyen beş harita (Sandık Tarlası, Tren Garı, Liman, Tuzlu İskele,
+  Güneşli Teraslar) dosyada durur, oyunda çıkmaz. Ölçüm: `tests/goster_awp.gd -- <klasör> <harita> [tek] olc`.

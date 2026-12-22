@@ -103,7 +103,27 @@ func _bake_map() -> void:
 		var r := Rect2i(Vector2i(((h.pos - hf) * 0.5).round()) + Vector2i(96, 96), Vector2i(hf.ceil()))
 		im.fill_rect(r.grow(1), Color("3a2a22"))
 		im.fill_rect(r, Color("c0543f") if h.kind in ["ev", "kulube", "konak", "ahir"] else Color("e5dccb"))
+	if game.tk and game.tk.sade():
+		im = _duvarlar(im)
 	_map_tex = ImageTexture.create_from_image(im)
+
+
+## Sniper haritaları: metre başına iki nokta, siperler ve setler tek tek okunur.
+func _duvarlar(im: Image) -> Image:
+	var w: Node3D = game.world
+	im.resize(768, 768, Image.INTERPOLATE_NEAREST)
+	var kar: bool = w.harita == "karkale"
+	var kutu := func(c: Vector2, y: Vector2, col: Color) -> void:
+		var a := ((c - y) * 2.0).round() + Vector2(384, 384)
+		im.fill_rect(Rect2i(Vector2i(a), Vector2i((y * 4.0).round().max(Vector2(2, 2)))), col)
+	kutu.call(Vector2.ZERO, w.yer.alan, Color("c3d0dd") if kar else Color("d9bf88"))
+	for p in w._plat:
+		kutu.call(p[0], p[1] + Vector2.ONE, Color("e9f0f6") if kar else Color("ecd9ab"))
+	for s in w.solids:
+		var b: AABB = s[0] * AABB(-s[1] * 0.5, s[1])
+		if b.size.y > 0.6 and minf(b.size.x, b.size.z) < 20.0:
+			kutu.call(Vector2(b.get_center().x, b.get_center().z), Vector2(b.size.x, b.size.z) * 0.5, Color("35556e") if kar else Color("7a4f33"))
+	return im
 
 
 # ------------------------------------------------------------------ olaylar ---
@@ -438,7 +458,8 @@ func _weapons(S: Vector2) -> void:
 	var y := S.y - 24.0
 	# altta küçük kutular: bıçak ve bomba
 	var tot: int = me.gren.el + me.gren.molotof + me.gren.sisb
-	var small := [[3, "w_" + me.gren_sel if tot > 0 else "", str(me.gren[me.gren_sel]) if tot > 0 else "", "bomba"], [2, "w_bicak", "", "silah3"]]
+	var sade: bool = game.tk != null and game.tk.sade()
+	var small := [[2, "w_bicak", "", "silah3"]] if sade else [[3, "w_" + me.gren_sel if tot > 0 else "", str(me.gren[me.gren_sel]) if tot > 0 else "", "bomba"], [2, "w_bicak", "", "silah3"]]
 	var x := x1
 	for q in small:
 		if q[0] == 3 and game.phase == 0:
@@ -455,7 +476,7 @@ func _weapons(S: Vector2) -> void:
 	y -= 72
 	if game.phase == 0:
 		return
-	for i in [1, 0]:
+	for i in [0] if sade else [1, 0]:
 		var g: Variant = me.guns[i]
 		var sel: bool = me.cur == i
 		var w := 250.0 if sel else 200.0
@@ -467,7 +488,7 @@ func _weapons(S: Vector2) -> void:
 			_icon("w_" + g.id, Rect2(r.position + Vector2(22, 5), Vector2(w - 98, h - 10)), 1.0 if sel else 0.8)
 			_t(Vector2(x1 - 12, r.position.y + h * 0.5 + 6), str(g.mag), 32 if sel else 22, Ayar.C_TEXT if g.mag > 0 else Ayar.C_RED.lightened(0.2), 2, true)
 			_t(Vector2(x1 - 12, r.end.y - 7), str(g.res), 16, Ayar.C_DIM, 2, true)
-			if sel:
+			if sel and not sade:
 				_small_key(Vector2(r.position.x + 5, r.end.y - 25), Ayar.key_name("at"), false)
 				_t(Vector2(r.position.x + 32, r.end.y - 10), "at", 13, Ayar.C_DIM)
 		y -= h + 8
@@ -476,6 +497,8 @@ func _weapons(S: Vector2) -> void:
 ## Sol altta üç sade simge: kendi yeteneğin, bulduğun yetenek, can. Kutu ve yazı yok, göz yormaz.
 func _abilities(S: Vector2) -> void:
 	var me: Node = game.me
+	if game.tk and game.tk.sade():
+		return
 	if game.tk and game.tk.kral_mi(me):
 		game.tk.kral_ekran(self, S)
 		return

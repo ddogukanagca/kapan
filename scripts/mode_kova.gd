@@ -305,7 +305,7 @@ func s_role(l: Array, b: int, how: String) -> void:
 		since[s] = game.t
 		f.item = ""
 		f.item_n = 0
-		f.stamina = Db.KOVA.nefes
+		f.stamina = nefes()
 		_items.erase(s)
 		f.rig.glow(C_SALGIN)
 		game.fx.burst(f.chest(), C_SALGIN, {n = 22, hiz = 4.0, omur = 0.7, boy = 0.09})
@@ -350,7 +350,7 @@ func s_pass(a: int, b: int) -> void:
 	_pass_cd[b] = game.t + 0.5
 	fa.rig.glow(Color(0, 0, 0, 0))
 	fb.rig.glow(C_BOMBA)
-	fb.stamina = Db.KOVA.nefes
+	fb.stamina = nefes()
 	_move_bomb(a, b)
 	Sfx.at("al", fb.global_position, 2.0, 0.8)
 	game.fx.burst(fb.chest(), C_BOMBA, {n = 16, hiz = 4.0, omur = 0.5, boy = 0.08})
@@ -375,7 +375,7 @@ func s_round(l: Array, end: float, i: int) -> void:
 		chase[s] = true
 		by[s] = -1
 		since[s] = game.t
-		f.stamina = Db.KOVA.nefes
+		f.stamina = nefes()
 		f.rig.glow(C_BOMBA)
 		_add_bomb(s)
 	game.hud.big("TUR %d" % i, 1.0)
@@ -656,6 +656,11 @@ func s_trap_gone(id: int) -> void:
 
 # ------------------------------------------------------------ hareket ---
 
+## Kovalayanın dolu nefesi (sn): enfekteninki bombacıdan uzundur.
+func nefes() -> float:
+	return Db.SALGIN.nefes if kind == "salgin" else Db.KOVA.nefes
+
+
 ## Hız çarpanı: kovalayanın nefesli koşusu ve sakız yavaşlatması.
 func speed_k(f: Node, sprint: bool, dt: float) -> float:
 	var k := 1.0
@@ -666,8 +671,8 @@ func speed_k(f: Node, sprint: bool, dt: float) -> float:
 			if f.stamina <= 0.0:
 				f.winded = true
 		else:
-			f.stamina = minf(f.stamina + dt * Db.KOVA.nefes / Db.KOVA.nefes_dol, Db.KOVA.nefes)
-			if f.stamina > Db.KOVA.nefes * 0.35:
+			f.stamina = minf(f.stamina + dt * nefes() / Db.KOVA.nefes_dol, nefes())
+			if f.stamina > nefes() * 0.35:
 				f.winded = false
 	if f.slow_t > 0.0:
 		f.slow_t -= dt
@@ -675,9 +680,9 @@ func speed_k(f: Node, sprint: bool, dt: float) -> float:
 	return k
 
 
-## Kaçan engelden çevik atlar, kovalayan biraz takılır: parkur kaçanın silahıdır.
+## Kaçan engelden biraz daha çevik atlar. Enfekte az yavaşlar, bombacı daha çok takılır.
 func atlama_k(f: Node) -> float:
-	return 1.55 if chase.has(f.slot) else 0.9
+	return (1.12 if kind == "salgin" else 1.55) if chase.has(f.slot) else 0.9
 
 
 func _physics_process(_dt: float) -> void:
@@ -830,7 +835,7 @@ func hud_draw(h: Node, S: Vector2) -> void:
 		var x := c.x - w * 0.5
 		var y := S.y - 46.0
 		h._box(Rect2(x - 3, y - 3, w + 6, 18), Color(Ayar.C_BG, 0.5), Color(Ayar.C_LINE, 0.6))
-		var k: float = me.stamina / Db.KOVA.nefes
+		var k: float = me.stamina / nefes()
 		h.draw.draw_rect(Rect2(x, y, w * k, 12), (Color("a0a0a0") if me.winded else (C_SALGIN if kind == "salgin" else C_BOMBA)))
 		h._t(Vector2(c.x, y - 10), "Nefes  •  %s ile hızlı koş" % Ayar.key_name("kos"), 16, Color(1, 1, 1, 0.75), 1)
 	if me.slow_t > 0.0:

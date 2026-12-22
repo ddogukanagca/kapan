@@ -28,6 +28,7 @@ var _agac: Array = []            # [x, z, model]
 var _serp: Array = []            # [adet, iç r, dış r]
 var _orman := 0.0                # alan içindeki ağaç sıklığı
 var _taban := 9.0
+var _dalga := 2.4                # zemin dalgasının boyu
 
 
 func _layout() -> void:
@@ -249,41 +250,50 @@ func _h_salgin() -> void:
 	yer = {merkez = Vector2.ZERO, yastik = _iki([[-15, 0], [15, 0], [-44, 30], [44, -30], [0, 46], [0, -46]])}
 
 
-## Kasabanın çatı parkuru: çatıdan çatıya kalaslar kapalı bir tur çizer, çıkmaz yoktur.
-## Çıkış yolları: teras evlerin merdiveni, iskele basamakları, sokaktaki zıplama yastıkları.
+## Kasabanın çatı parkuru.
+## Yalnız altı geçit var: çatılar ikişerli kümeler, biter bitmez yere inilir.
+## Çıkış yolları: teras evlerin iç merdiveni, iskele basamakları (yürünür), öteki evlerin duvar merdiveni (tırmanılır).
 func _parkur() -> void:
 	var T1 := 4.3        # teras korkuluğunun üstü
 	var E := 4.05        # kiremit çatının eteği
 	var M := 5.75        # kiremit çatının mahyası
-	# batı sırası (kuzeyden güneye)
+	# her sırada iki çatı birbirine bağlı
 	_kalas(-29.5, -16.0, T1, -29.5, -8.2, E)
-	_kalas(-28.6, -4.2, E, -28.6, 2.6, T1)
-	_kalas(-30.0, 9.8, T1, -30.0, 17.4, 5.1)
 	_kalas(-28.0, 22.2, 5.1, -28.0, 28.6, T1)
-	# doğu sırası
-	_kalas(29.5, -16.0, T1, 29.5, -9.8, T1)
 	_kalas(32.0, -2.6, T1, 32.0, 4.2, E)
-	_kalas(29.8, 8.2, E, 29.8, 16.2, T1)
 	_kalas(28.0, 23.4, T1, 28.0, 30.4, E)
-	# kuzey ve güney: iskelelerin üstünden
-	for i in [[-18.0, -25.0], [19.0, -26.0], [-18.5, 31.5], [17.5, 31.5]]:
-		_iskele(i[0], i[1], T1)
-	_kalas(-23.9, -20.6, T1, -18.6, -24.4, T1)
-	_kalas(-17.2, -26.0, T1, -12.2, -30.6, M)
-	_kalas(-2.8, -31.0, M, 2.8, -31.0, T1)
+	# kuzeyde ve güneyde birer iskele
+	_iskele(19.0, -26.0, T1)
+	_iskele(-18.5, 31.5, T1)
 	_kalas(11.2, -30.4, T1, 18.2, -26.8, T1)
-	_kalas(20.0, -25.4, T1, 23.9, -21.0, T1)
-	_kalas(-23.9, 32.0, T1, -19.2, 31.6, T1)
 	_kalas(-17.6, 31.4, T1, -12.2, 31.0, M)
-	_kalas(-2.8, 31.0, M, 2.4, 31.0, M)
-	_kalas(11.8, 31.0, M, 16.8, 31.4, T1)
-	_kalas(18.4, 31.6, T1, 23.4, 32.2, M)
 	# sokak engelleri: üstünden atlanır, dolanmak uzun sürer
 	for q in [[-15, -38, 0.0], [15, 38, 0.0], [-44, -2, 0.0], [44, 2, 0.0], [-38, 15, 1.57], [38, -15, 1.57], [2, -44, 1.57], [-2, 44, 1.57],
 			[-15, 24, 0.0], [15, -24, 0.0], [-52, 22, 0.4], [54, -14, 0.5], [-34, -48, 1.2], [36, 50, 1.9]]:
 		_blok(q[0], 0.45, q[1], Vector3(5.2, 1.0, 0.45), q[2], "tahta", AHSAP)
 		for sg in [-1.0, 1.0]:
 			_blok(q[0] + cos(q[2]) * 2.7 * sg, 0.7, q[1] - sin(q[2]) * 2.7 * sg, Vector3(0.4, 1.6, 0.6), q[2], "tahta", Color("a87a50"))
+
+
+## Duvar merdivenleri: iç merdiveni olmayan evlere ve ahırlara. Evler kurulunca yeri bellidir.
+func _merdivenler(mb: MB) -> void:
+	for h in houses:
+		if not h.kind in ["ev", "ahir"]:
+			continue
+		# arka duvarın kapı ve cam olmayan yeri
+		var o := Vector3(-1.35, 0, -(h.d * 0.5 + 0.72))
+		var q: Vector3 = h.xf * o
+		var n3: Vector3 = (h.xf.basis * Vector3(0, 0, -1)).normalized()
+		var y0 := height(q.x, q.z)
+		var duvar := WALL_H if h.kind == "ev" else 3.6
+		var ust: float = h.xf.origin.y + duvar - 0.1
+		var b := Basis(Vector3.UP, atan2(n3.x, n3.z))
+		var boy := ust + 0.55 - y0
+		for sx in [-0.42, 0.42]:
+			mb.box(Transform3D(b, Vector3(q.x, y0, q.z)), Vector3(sx, boy * 0.5 - 0.15, 0), Vector3(0.11, boy + 0.3, 0.11), "tahta", Color("a87a50"))
+		for i in int((ust + 0.2 - y0) / 0.34):
+			mb.box(Transform3D(b, Vector3(q.x, y0, q.z)), Vector3(0, 0.3 + i * 0.34, 0), Vector3(0.8, 0.08, 0.1), "tahta", Color("f2d49a"))
+		merdiven.append({p = Vector3(q.x, y0, q.z), n = n3, ust = ust, yar = 0.62})
 
 
 ## İki çatı arasında yürünen kalas. y: kasaba zemininden yükseklik.
@@ -864,7 +874,7 @@ func _raw(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	# aynalı haritada dalgalar da aynalı: iki tarafın zemini aynıdır
 	var nx := absf(x) if _ayna else x
-	var h := _taban + noise.get_noise_2d(nx * 1.1, z * 1.1) * 2.4
+	var h := _taban + noise.get_noise_2d(nx * 1.1, z * 1.1) * _dalga
 	for t in _tepe:
 		h += t[2] * (1.0 - smoothstep(t[3], t[1], p.distance_to(t[0])))
 	for l in lakes:
@@ -939,6 +949,8 @@ func _heights() -> void:
 func _center() -> void:
 	var mb := MB.new()
 	var body := _body()
+	if harita == "salgin":
+		_merdivenler(mb)
 	for b in _yapi:
 		var x: float = b[0]
 		var z: float = b[2]

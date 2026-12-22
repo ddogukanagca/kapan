@@ -25,6 +25,8 @@ func _initialize() -> void:
 		_ability_icons()
 	if _want("prop"):
 		_props()
+	if _want("cit"):
+		_cit()
 	if _want("prop") or _want("govde"):
 		# kayaların gövde şekli: oyunda hesaplamak yavaş tarayıcıda saniyeler alıyor
 		for k in 3:
@@ -268,10 +270,40 @@ func sv(name: String, prims: Array, v: float, o: Dictionary = {}) -> void:
 	for q in ["e_", "w_", "agac", "cam", "logo", "y_", "parasut", "ct_"]:
 		if name.begins_with(q):
 			return
+	if name == "cit":
+		# ince tahtalar iri vokselde kayboluyordu: uzaktan görünen çit düz kutulardan kurulur
+		save(name + "_u", kutular(prims))
+		save(name + "_c", kutular(prims))
+		return
 	save(name + "_u", vox(prims, v * 2.3, o))
 	if not name.begins_with("c_"):
-		# ince eşya (çit gibi) iri vokselde kaybolur; kaybolmayan en iri boyu kullan
-		save(name + "_c", vox(prims, v * (2.6 if name == "cit" else 4.2), o))
+		save(name + "_c", vox(prims, v * 4.2, o))
+
+
+## Kutu parçaları vokselleştirmeden, olduğu gibi örer (en ucuz hâl).
+func kutular(prims: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 0
+	for q in prims:
+		for ax in 3:
+			for sg in [-1.0, 1.0]:
+				var u := (ax + 1) % 3
+				var w := (ax + 2) % 3
+				var nor := Vector3.ZERO
+				nor[ax] = sg
+				for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+					var k: Vector3 = q.c
+					k[ax] += q.s[ax] * sg
+					k[u] += q.s[u] * e[0]
+					k[w] += q.s[w] * e[1]
+					st.set_normal(nor)
+					st.set_color(q.col)
+					st.add_vertex(k)
+				for i in ([0, 2, 1, 0, 3, 2] if sg > 0.0 else [0, 1, 2, 0, 2, 3]):
+					st.add_index(n + i)
+				n += 4
+	return st.commit()
 
 
 # -------------------------------------------------------------- karakterler ---
@@ -677,7 +709,7 @@ func _props() -> void:
 					raf += [p(BOX, Vector3(-.45 + i * .15, .08 + r * .58 + .2, .03), Vector3(.05, .13 + _h(i, r, 9) * .07, .11), bc[int(_h(i, r, 1) * 6) % 6])]
 	sv("raf", raf, .04)
 	sv("yatak", [p(BOX, Vector3(0, .25, 0), Vector3(.5, .12, 1.0), "7d5229"), p(BOX, Vector3(0, .42, 0), Vector3(.47, .1, .95), "e9e2d0", {r=.05}), p(BOX, Vector3(0, .45, .25), Vector3(.49, .1, .68), "4f8fcf", {r=.05, pat="ekose"}), p(BOX, Vector3(0, .57, -.7), Vector3(.32, .07, .17), "ffffff", {r=.05}), p(BOX, Vector3(0, .5, -.98), Vector3(.5, .45, .05), "7d5229")], .045)
-	sv("cit", [p(BOX, Vector3(-.9, .55, 0), Vector3(.07, .55, .07), "8f6033", {pat="damar"}), p(BOX, Vector3(.9, .55, 0), Vector3(.07, .55, .07), "8f6033", {pat="damar"}), p(BOX, Vector3(0, .85, 0), Vector3(1.0, .07, .04), "a8743f"), p(BOX, Vector3(0, .45, 0), Vector3(1.0, .07, .04), "a8743f")], .05, {soft=.2})
+	_cit()
 	# kunduzun siperi
 	var ts := []
 	for i in 9:
@@ -928,3 +960,7 @@ func _sounds() -> void:
 
 func step_(t: float, a: float) -> float:
 	return 1.0 if t > a else 0.0
+
+
+func _cit() -> void:
+	sv("cit", [p(BOX, Vector3(-.9, .55, 0), Vector3(.07, .55, .07), "8f6033", {pat="damar"}), p(BOX, Vector3(.9, .55, 0), Vector3(.07, .55, .07), "8f6033", {pat="damar"}), p(BOX, Vector3(0, .85, 0), Vector3(1.0, .07, .04), "a8743f"), p(BOX, Vector3(0, .45, 0), Vector3(1.0, .07, .04), "a8743f")], .05, {soft=.2})

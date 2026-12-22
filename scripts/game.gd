@@ -85,9 +85,14 @@ func _ready() -> void:
 	# kurulum karelere yayılır; bitene kadar döngüler durur
 	set_process(false)
 	set_physics_process(false)
-	world = World.new() if mode == "klasik" else preload("res://scripts/world_mod.gd").new()
-	if mode != "klasik":
+	var awp := mode in ["awp", "awptek"]
+	if mode == "klasik":
+		world = World.new()
+	else:
+		world = preload("res://scripts/world_awp.gd").new() if awp else preload("res://scripts/world_mod.gd").new()
 		world.harita = cfg.get("harita", mode)
+		if mode == "awptek":
+			world.tek = true
 	add_child(world)
 	await world.build(cfg.seed, func(k: float) -> void: loading.emit(k * 0.7))
 	loading.emit(0.75)
@@ -105,7 +110,7 @@ func _ready() -> void:
 	if mode != "klasik":
 		phase = 1
 		if mode in Db.TAKIM_MODLARI:
-			tk = preload("res://scripts/mode_takim.gd").new()
+			tk = preload("res://scripts/mode_awp.gd").new() if awp else preload("res://scripts/mode_takim.gd").new()
 			md = tk
 		else:
 			kova = preload("res://scripts/mode_kova.gd").new()
@@ -636,12 +641,14 @@ func s_over(w: int, stats: Array) -> void:
 ## Bağlantısı kopanın yerini bot alır, maç bozulmaz.
 func player_left(slot: int) -> void:
 	var f: Fighter = by_slot.get(slot)
-	if f == null or not f.alive or over:
+	# yeniden doğulan modlarda ölüyken ayrılanın yerini de bot alır, yoksa boş karakter doğar
+	if f == null or over or f.is_bot or not f.alive and tk == null:
 		return
 	Net.to_all("s_bot", [slot])
 	f.local = true
-	f.guns = [null, null]
-	f.add_items(_inv.get(slot, []))
+	if f.alive:
+		f.guns = [null, null]
+		f.add_items(_inv.get(slot, []))
 	_add_bot(f)
 
 

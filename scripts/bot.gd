@@ -161,7 +161,7 @@ func _kova(dt: float) -> void:
 		else:
 			_walk(dt, true)
 		# nefesi az olan yakına kadar idareli koşar
-		f.in_sprint = flat < 14.0 or f.stamina > Db.KOVA.nefes * 0.9
+		f.in_sprint = flat < 14.0 or f.stamina > md.nefes() * 0.9
 		# çatıya kaçanın peşinden sıçrar, ama arada dinlenir
 		if d.y > 2.2 and flat < 7.0 and f.is_on_floor() and _item_t <= 0.0:
 			_item_t = 7.0

@@ -119,10 +119,10 @@ const ZONES := [
 const AIRDROPS := [75.0, 160.0, 240.0]
 
 ## Oyun modları (lobide seçilir). Kurallar MODLAR.md'de.
-const MODES := ["klasik", "salgin", "patates", "bayrak", "kral", "kale", "botlar"]
-const TAKIM_MODLARI := ["bayrak", "kral", "kale", "botlar"]
+const MODES := ["klasik", "salgin", "patates", "bayrak", "kral", "kale", "botlar", "awp", "awptek"]
+const TAKIM_MODLARI := ["bayrak", "kral", "kale", "botlar", "awp", "awptek"]
 const MODE_NAMES := {klasik = "Klasik", salgin = "Salgın", patates = "Sıcak Patates", bayrak = "Bayrak kapmaca",
-	kral = "Kral koruma", kale = "Kale kuşatması", botlar = "Botlara karşı"}
+	kral = "Kral koruma", kale = "Kale kuşatması", botlar = "Botlara karşı", awp = "Sniper (takımlı)", awptek = "Sniper (herkes tek)"}
 const MODE_INFO := {
 	klasik = "Adaya düş, çantanı kap, silah topla, son kalan kazanır.",
 	salgin = "Enfekteler dokunarak bulaştırır. 4 dakika sağlam kalan kazanır.",
@@ -131,6 +131,8 @@ const MODE_INFO := {
 	kral = "Kralın ışıklı tahtta durdukça puan alırsınız, taht 45 saniyede bir yer değiştirir. Karşı kralı düşürmek +10. 150 puan kazanır.",
 	kale = "Biri kaleyi savunur, diğeri sancağı almaya çalışır; sonra yer değişir.",
 	botlar = "Hep birlikte çiftliği 8 dalga haydut botlara karşı savunun.",
+	awp = "Yalnız sniper. Ölen bekler, karşı takım bitince tur sizin olur ve herkes geri doğar. 7 tur alan kazanır.",
+	awptek = "Yalnız sniper. Son ayakta kalan turu alır, sonra herkes geri doğar. 5 tur alan kazanır.",
 }
 ## Kral haritaları: lobide seçilir ya da rastgele gelir. taht: açılma noktalarının adları.
 const KRAL_HARITA := {
@@ -138,13 +140,23 @@ const KRAL_HARITA := {
 	tapinak = {ad = "Tapınak", taht = ["Piramidin tepesi", "Kuzey harabesi", "Güney harabesi"]},
 	saray = {ad = "Saray", taht = ["Taht salonu", "Çit bahçesi", "Havuzlu avlu"]},
 }
+const AWP_HARITA := {
+	kumtapinak = {ad = "Kum Tapınağı"},
+	karkale = {ad = "Kar Kalesi"},
+}
+## Haritası lobide seçilen modlar.
+const HARITALAR := {kral = KRAL_HARITA, awp = AWP_HARITA, awptek = AWP_HARITA}
 ## Takım modlarının sayıları (saniye, metre, can).
 const TAKIM := {
 	bayrak = {ad = "Bayrak kapmaca", dogma = 12.0, hedef = 3, sure = 600.0, donus = 20.0, alma = 1.8, birakma = 3.0, tasiyan_hiz = 0.85},
 	kral = {ad = "Kral koruma", dogma = 7.0, hedef = 150, sure = 480.0, taht_puan = 2.0, cekisme_puan = 1.0, odul = 10.0, tac_sure = 3.0, yer_sure = 45.0, yer_uyari = 10.0, firlat = 13.5, kral_can = 250.0, kral_can_kisi = 40.0, kral_eksik = 150.0, kral_zirh = 50.0, kral_iyi = 3.0, taht_r = 6.5, aura_r = 12.0, aura_can = 4.0, aura_hasar = 1.15, kalkan_r = 14.0, kalkan_sure = 5.0, kalkan_azalt = 0.5, kalkan_bekleme = 22.0, cagri_bekleme = 45.0},
 	kale = {ad = "Kale kuşatması", hazirlik = 60.0, sure = 300.0, ara = 4.0, alma = 30.0, hak = 4.0, dogma_savunan = 12.0, dogma_saldiran = 7.0, barikat = 3, barikat_dol = 18.0, barikat_azami = 16, barikat_can = 220.0, savunan_zirh = 50.0, kamp_z = 46.0},
+	# hedef: maçı bitiren tur sayısı, azami: en çok tur, acik: son kaç saniye herkes haritada görünür
+	awp = {ad = "Sniper", hedef = 7, azami = 13, sure = 120.0, acik = 25.0, goster = 4.0, ara = 3.0, mermi = 95, tek_atis = true},
+	awptek = {ad = "Sniper", hedef = 5, azami = 13, sure = 120.0, acik = 25.0, goster = 4.0, ara = 3.0, mermi = 95, tek_atis = true},
 	botlar = {ad = "Botlara karşı", ilk_ara = 35.0, ara_sure = 24.0, dalga_sayi = 8, dogma = 8.0, can = 2, dalga_taban = 3.0, dalga_artis = 1.0, haydut_can = [50.0, 60.0, 65.0, 75.0, 80.0, 90.0, 95.0, 100.0], haydut_hasar = [0.3, 0.45, 0.65], dusurme = 0.35},
 }
+const TIRMAN := 4.2              # duvar merdiveninde çıkış hızı (m/sn), herkes için aynı
 const DUVAR_ILERI := 1.7         # duvar bu kadar öne kurulur (önizlemeyle aynı)
 const DOGUS_KORUMA := 3.0
 ## Doğunca seçilen setler: iki takıma da aynı üç set açıktır.
@@ -171,13 +183,14 @@ const KOVA := {
 	it_sersem = 1.4,    # itilen kovalayan bu kadar sendeler
 	it_bagisik = 2.0,   # itilen bu kadar itilemez
 	pay = 0.9,          # oda sahibinin uzaklık denetimine gecikme payı
-	nefes = 3.5,        # kovalayan dolu nefesle bu kadar hızlı koşar
+	nefes = 3.5,        # bombacı dolu nefesle bu kadar hızlı koşar (enfekte: SALGIN.nefes)
 	nefes_dol = 7.0,    # boş nefes bu sürede dolar
 	hiz = 1.10,         # nefesli koşu çarpanı (patateste 1.15)
 	alan_disi = 6.0,    # alanın dışında bu kadar kalan enfekte olur / elenir
 }
 const SALGIN := {
 	r = 110.0, kac = 15.0, sure = 240.0, oran = 8, goster = 60.0,
+	nefes = 4.5,        # enfektenin hızlı koşusu (sn)
 	# daralma: [başlangıç, bitiş (oyun başından sn), yeni yarıçap]
 	alan = [[80.0, 120.0, 85.0], [140.0, 180.0, 62.0], [195.0, 225.0, 44.0]],
 	esya_ilk = 6, esya_bas = 18.0, esya_son = 5.0, esya_en_cok = 16,

@@ -96,6 +96,8 @@ func _unhandled_input(e: InputEvent) -> void:
 ## Duvar kuran yetenek ve eşyalar önce yerini gösterir, ötekiler hemen çalışır.
 func _yetenek(second: bool) -> void:
 	var ne := ""
+	if game.tk and game.tk.sade():
+		return
 	if game.kova:
 		if not second and f.item == "barikat" and not game.kova.is_chaser(f):
 			ne = "barikat"
@@ -220,7 +222,7 @@ func _next_target() -> void:
 	var i: int = target.slot if is_instance_valid(target) else 0
 	for k in range(1, Db.MAX_PLAYERS + 1):
 		for x in game.fighters:
-			if x.slot == (i + k) % Db.MAX_PLAYERS and x.alive and (game.tk == null or x.takim == f.takim):
+			if x.slot == (i + k) % Db.MAX_PLAYERS and x.alive and (game.tk == null or x.takim == f.takim or game.tk.tekli()):
 				target = x
 				return
 

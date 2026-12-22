@@ -1,6 +1,6 @@
 extends Node
 ## Mod kurallarını beyinsiz botlarla dener:
-## Godot --headless --fixed-fps 60 --path kapan res://tests/modlar.tscn -- <salgin|patates|bayrak|kral|kale|botlar>
+## Godot --headless --fixed-fps 60 --path kapan res://tests/modlar.tscn -- <atlama|salgin|patates|bayrak|kral|kale|botlar|awp|awptek>
 
 const Db := preload("res://scripts/db.gd")
 const Game := preload("res://scripts/game.gd")
@@ -30,7 +30,7 @@ func _ready() -> void:
 	mod = OS.get_cmdline_user_args()[0]
 	Net.solo()
 	Net.game_mode = "salgin" if mod == "atlama" else mod
-	Net.bot_ek = {salgin = 6, patates = 6, botlar = 2, atlama = 1}.get(mod, 7)
+	Net.bot_ek = {salgin = 6, patates = 6, botlar = 2, atlama = 1, awptek = 9}.get(mod, 7)
 	Net.bot_takim = [3, 4]
 	if OS.get_cmdline_user_args().size() > 1:
 		Net.kral_harita = OS.get_cmdline_user_args()[1]
@@ -261,10 +261,10 @@ func _t_atlama() -> void:
 			a.in_move = Vector2.ZERO
 			if not vardi:
 				eksik.append([y[0], y[2], yon])
-	ok("çatı kalaslarının hepsi iki yöne yürünüyor", eksik.is_empty() and say >= 16, "%d kalas, takılan %s" % [say, str(eksik)])
+	ok("çatı kalaslarının hepsi iki yöne yürünüyor", eksik.is_empty() and say == 6, "%d kalas, takılan %s" % [say, str(eksik)])
 	# iskele basamakları
 	var cikan := 0
-	for i in [[-18.0, -25.0, -1.0], [19.0, -26.0, -1.0], [-18.5, 31.5, 1.0], [17.5, 31.5, 1.0]]:
+	for i in [[19.0, -26.0, -1.0], [-18.5, 31.5, 1.0]]:
 		_place(a, Vector3(i[0], 0, i[1] + i[2] * 7.4))
 		a.yaw = 0.0 if i[2] > 0.0 else PI
 		a.in_move = Vector2(0, 1)
@@ -280,7 +280,30 @@ func _t_atlama() -> void:
 				cikan += 1
 				break
 		a.in_move = Vector2.ZERO
-	ok("dört iskeleye basamaktan çıkılıyor", cikan == 4, cikan)
+	ok("iki iskeleye basamaktan çıkılıyor", cikan == 2, cikan)
+	# duvar merdivenleri: üstüne yürüyünce çatıya çıkılır
+	var olmayan: Array = []
+	var uzun := 0.0
+	for m in w.merdiven:
+		a._atla = 0.0
+		a.in_jump = false
+		a.global_position = m.p + m.n * 1.6 + Vector3(0, 0.2, 0)
+		a.velocity = Vector3.ZERO
+		a.yaw = atan2(m.n.x, m.n.z)
+		a.in_move = Vector2(0, 1)
+		a.in_sprint = true
+		var tk2 := -1
+		for k in 200:
+			await get_tree().physics_frame
+			var ic: float = (a.global_position - m.p).dot(m.n)
+			if ic < -0.7 and a.is_on_floor() and a.global_position.y > m.ust - 0.1:
+				tk2 = k
+				break
+		a.in_move = Vector2.ZERO
+		if tk2 < 0:
+			olmayan.append([snapped(m.p.x, 0.1), snapped(m.p.z, 0.1), snapped(a.global_position.y - m.p.y, 0.1), snapped((a.global_position - m.p).dot(m.n), 0.1), snapped(a.global_position.x - m.p.x, 0.1)])
+		uzun = maxf(uzun, tk2 / 60.0)
+	ok("duvar merdivenlerinin hepsinden çatıya çıkılıyor", olmayan.is_empty() and w.merdiven.size() >= 10, "%d merdiven, en uzun %.1f sn, çıkılmayan %s" % [w.merdiven.size(), uzun, str(olmayan)])
 
 
 # ------------------------------------------------------------- kovalamaca ---
@@ -751,3 +774,90 @@ func _t_botlar() -> void:
 	ok("herkes ölünce ve can bitince oyun bitti", g.over and md.sonuc.w == 1)
 	await sec(2.0)
 	ok("sonuç ekranı açılıyor", g.hud.end != null)
+
+
+func _oldur(v: Node, o: Node) -> void:
+	g._hurt(v, 60.0, o.slot, "sniper", false)
+
+
+func _t_awp() -> void:
+	ok("başta kimse kıpırdayamıyor", g.fighters.all(func(f): return f.frozen))
+	await sec(6.4)
+	var m: Array = md.takim(0)
+	var k: Array = md.takim(1)
+	ok("takımlar eşit, tur başladı", m.size() == 4 and k.size() == 4 and md.tur == 0 and not g.me.frozen)
+	ok("herkeste yalnız sniper", g.fighters.all(func(f): return f.guns[0].id == "sniper" and f.guns[1] == null and f.weapon() == "sniper" and f.gren.el == 0))
+	_gorus(m, k)
+	g.me.use_ability(false)
+	g.me.drop_gun()
+	ok("yetenek yok, silah atılamıyor", g.me.ab_cd <= 0.0 and g.me.guns[0] != null)
+	_oldur(m[1], m[0])
+	ok("takım arkadaşına zarar yok", m[1].alive and m[1].hp == 100.0)
+	_oldur(m[1], k[0])
+	ok("tek atış düşürüyor", not m[1].alive)
+	await sec(5.0)
+	ok("ölen tur bitmeden doğmuyor", not m[1].alive and not md.bitti)
+	for f in k:
+		_oldur(f, m[0])
+	await sec(0.4)
+	ok("karşı takım bitince tur Mavi'nin", md.bitti and md.puan == [1, 0], md.puan)
+	_oldur(m[0], k[0])
+	ok("tur arasında ölünmüyor", m[0].alive)
+	await sec(4.4)
+	ok("herkes geri doğdu, donuk bekliyor", md.tur == 1 and g.fighters.all(func(f): return f.alive and f.frozen and f.hp == 100.0 and f.guns[0].mag == 5))
+	await sec(3.2)
+	# ölüyken ayrılan oyuncunun yerini bot alır
+	_oldur(k[1], m[0])
+	k[1].is_bot = false
+	k[1].local = false
+	g.player_left(k[1].slot)
+	ok("ölüyken ayrılanın yerini bot alıyor", k[1].is_bot and k[1].local)
+	md.bas = g.t - md.K.sure + 20.0
+	await sec(0.3)
+	ok("son saniyelerde herkes haritada", md._acik)
+	md.bas = g.t - md.K.sure - 1.0
+	await sec(0.3)
+	ok("süre dolunca kalabalık takım alıyor", md.puan == [2, 0], md.puan)
+	md.puan = [6, 0]
+	await sec(7.4)
+	_sustur()
+	for f in k:
+		_oldur(f, m[0])
+	await sec(0.4)
+	ok("7. tur alındı", md.puan == [7, 0] and not g.over, md.puan)
+	await sec(4.4)
+	ok("maç bitti, Mavi kazandı", g.over and md.sonuc.w == 0)
+
+
+## İki grup başta birbirini görmemeli.
+func _gorus(a: Array, b: Array) -> void:
+	var s := 0
+	for x in a:
+		for y in b:
+			if x != y and g.clear_line(x.eye(), y.eye()):
+				s += 1
+	ok("başta kimse karşısını görmüyor", s == 0, s)
+
+
+func _t_awptek() -> void:
+	await sec(6.4)
+	var l: Array = g.fighters
+	ok("10 kişi, herkes kendi başına", l.size() == 10 and not g.dost(l[0], l[1]))
+	_gorus(l, l)
+	for f in l.slice(2):
+		_oldur(f, l[0])
+	ok("iki kişi kaldı, tur sürüyor", not md.bitti and g.alive_count() == 2)
+	_oldur(l[1], l[0])
+	await sec(0.4)
+	ok("son kalan turu alıyor", md.bitti and md.tekp.get(l[0].slot, 0) == 1, md.tekp)
+	await sec(7.6)
+	ok("herkes geri doğdu", md.tur == 1 and g.alive_count() == 10)
+	_gorus(l, l)
+	_oldur(l[0], l[1])
+	ok("vurulan bekliyor", not l[0].alive)
+	md.tekp[l[3].slot] = 4
+	for f in l:
+		if f != l[3] and f.alive:
+			_oldur(f, l[3])
+	await sec(5.0)
+	ok("5. turu alan maçı kazanıyor", g.over and md.sonuc.w == l[3].slot)

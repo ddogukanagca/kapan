@@ -299,16 +299,17 @@ func _room() -> void:
 			Net.set_mode(Db.MODES[i])
 			open("oda"))
 		left.add_child(mo)
-		if Net.game_mode == "kral":
+		if Net.game_mode in Db.HARITALAR:
+			var hs: Dictionary = Db.HARITALAR[Net.game_mode]
 			var ho := OptionButton.new()
-			var hl: Array = [""] + Db.KRAL_HARITA.keys()
+			var hl: Array = [""] + hs.keys()
 			for k in hl:
-				ho.add_item("Harita: " + (Db.KRAL_HARITA[k].ad if k != "" else "Rastgele"))
+				ho.add_item("Harita: " + (hs[k].ad if k != "" else "Rastgele"))
 			ho.selected = maxi(hl.find(Net.kral_harita), 0)
 			ho.item_selected.connect(func(i: int) -> void: Net.set_harita(hl[i]))
 			left.add_child(ho)
 	else:
-		_label(left, "Mod: " + Db.MODE_NAMES.get(Net.game_mode, "") + (" (%s)" % Db.KRAL_HARITA[Net.kral_harita].ad if Net.game_mode == "kral" and Net.kral_harita != "" else ""), 20, Ayar.C_GOLD)
+		_label(left, "Mod: " + Db.MODE_NAMES.get(Net.game_mode, "") + (" (%s)" % Db.HARITALAR[Net.game_mode][Net.kral_harita].ad if Net.kral_harita in Db.HARITALAR.get(Net.game_mode, {}) else ""), 20, Ayar.C_GOLD)
 	var info := _label(left, Db.MODE_INFO.get(Net.game_mode, ""), 15, Ayar.C_DIM)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if Net.takimli():

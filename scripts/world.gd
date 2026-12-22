@@ -29,7 +29,9 @@ var fog_c := Vector2.ZERO         # sisli bataklık
 var fog_r := 25.0
 var plaza := Vector2.ZERO         # yıkık meydan: her haritada başka yerde
 var water_y := 3.0
+var arazi_yakin := 105.0         # bundan uzakta arazi kaba modelle çizilir
 var limit := 152.0                # oyuncu bundan öteye geçemez
+var merdiven: Array = []          # tırmanma merdivenleri: {p: dip, n: dışa yön, ust: tepenin y'si, yar: yarım genişlik}
 var profile := false
 var solids: Array = []            # [Transform3D, boyut]: botların yol ağı için
 var _taken := {}                  # 8 metrelik kareler -> [x, z, yarıçap] listesi
@@ -292,9 +294,9 @@ func _terrain() -> void:
 					mi.custom_aabb = AABB(Vector3(0, -4, 0), Vector3(64, 80, 64))
 					mi.material_override = m
 					if lod == 0:
-						mi.visibility_range_end = 105.0
+						mi.visibility_range_end = arazi_yakin
 					else:
-						mi.visibility_range_begin = 105.0
+						mi.visibility_range_begin = arazi_yakin
 						mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					add_child(mi)
 	var hs := HeightMapShape3D.new()

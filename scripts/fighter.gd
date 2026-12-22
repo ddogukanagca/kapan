@@ -419,6 +419,8 @@ func _simulate(dt: float) -> void:
 				if _dash <= 0.0:
 					velocity.x *= 0.2
 					velocity.z *= 0.2
+			if not is_bot:
+				_tirman(dir)
 			_fall_v = minf(velocity.y, 0.0)
 			var pre := _fall_v
 			move_and_slide()
@@ -439,6 +441,26 @@ func _simulate(dt: float) -> void:
 	if position.y < gy - 1.5:
 		position.y = gy + 0.3
 		velocity.y = 0.0
+
+
+## Duvar merdiveni: üstüne yürüyünce çıkılır, tepede çatıya adım atılır.
+func _tirman(dir: Vector3) -> void:
+	for m in game.world.merdiven:
+		var o: Vector3 = position - m.p
+		var uzak: float = o.dot(m.n)
+		var yan: Vector3 = (m.n as Vector3).cross(Vector3.UP)
+		var s: float = o.dot(yan)
+		if uzak < -0.15 or uzak > 0.95 or absf(s) > m.yar or position.y > m.ust + 0.25 or o.y < -0.6:
+			continue
+		if dir.dot(-m.n) < 0.35:
+			continue
+		if position.y < m.ust:
+			velocity = yan * (-s * 5.0) - m.n * clampf((uzak - 0.42) * 6.0, -1.0, 2.0)
+			velocity.y = Db.TIRMAN
+		else:
+			# tepe: çatıya doğru it
+			velocity = -m.n * 4.6 + Vector3(0, 2.4, 0)
+		return
 
 
 ## Adadan düşen yukarıdan yeniden süzülür, elenmez.
@@ -637,7 +659,7 @@ func spread_deg() -> float:
 
 
 func drop_gun() -> void:
-	if cur > 1 or guns[cur] == null or mode != Rig.Mode.GROUND:
+	if cur > 1 or guns[cur] == null or mode != Rig.Mode.GROUND or (game.tk and game.tk.sade()):
 		return
 	var o: Dictionary = guns[cur]
 	guns[cur] = null
@@ -753,6 +775,8 @@ func use_ability(second: bool) -> void:
 	if game.kova:
 		if not second:
 			game.kova.use_item(self)
+		return
+	if game.tk and game.tk.sade():
 		return
 	if game.tk and game.tk.kral_mi(self):
 		game.tk.kral_yetenek(self, second)
