@@ -58,7 +58,7 @@ func _ready() -> void:
 	Ayar.otomatik = false
 	await shot("menu")
 	Net.solo()
-	Net.bot_target = 6
+	Net.bot_ek = 5
 	m.menu.open("oda")
 	await sec(0.2)
 	await shot("oda")
@@ -67,7 +67,7 @@ func _ready() -> void:
 	await shot("ayar")
 	for c in m.menu.left.get_children():
 		if c.has_method("_open"):
-			c._open(1)
+			c._open(2)
 	await sec(0.2)
 	await shot("klavye")
 	Net.start_match(7)

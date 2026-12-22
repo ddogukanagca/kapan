@@ -145,7 +145,7 @@ func _solid(n: String, p: Vector2, yaw: float, size: Vector3, cy: float, r: floa
 		mi.scale = Vector3.ONE * s
 		add_child(mi)
 	var b := StaticBody3D.new()
-	b.collision_layer = 4
+	b.collision_layer = 12
 	b.collision_mask = 0
 	var bs := BoxShape3D.new()
 	bs.size = size * s
@@ -168,7 +168,7 @@ func _props(rng: RandomNumberGenerator) -> void:
 		var t := Transform3D(Basis(Vector3.UP, -a), Vector3(p.x, h(p.x, p.y), p.y))
 		mb.box(t, Vector3(0, hh * 0.5 - 0.2, 0), Vector3(0.9, hh + 0.4, 1.3), "tas", Color("e8dcc4"))
 		var b := StaticBody3D.new()
-		b.collision_layer = 4
+		b.collision_layer = 12
 		b.collision_mask = 0
 		var bs := BoxShape3D.new()
 		bs.size = Vector3(0.9, hh + 0.4, 1.3)

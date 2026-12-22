@@ -34,6 +34,8 @@ var in_aim := false
 var in_fire := false
 var in_fire_new := false
 var aim_dir := Vector3.FORWARD
+var aim_from := Vector3.INF           # merminin çıkışı (INF: göz; botlar)
+var aim_uzak := 0.0                   # imlecin gösterdiği noktanın uzaklığı (0: bilinmiyor)
 
 # --- envanter (yalnızca yöneten bilgisayarda doğru) ---
 var guns: Array = [null, null]        # {id, mag, res}
@@ -55,11 +57,21 @@ var heal_kind := ""
 var bloom := 0.0
 var hot := 0.0                        # son ateşten beri: silahı kaldırık tutar
 var eff := {}                         # yetenek -> kalan süre
+var takim := -1                       # takım modlarında 0 mavi, 1 kırmızı
+var max_hp := Db.MAX_HP
+var item := ""                        # kovalamaca eşyası
+var item_n := 0
+var stamina := 4.0                    # kovalayanın nefesi (sn)
+var winded := false
+var slow_t := 0.0
 
 var kills := 0
 var dmg_done := 0.0
 var place := 0
 
+var _atla := 0.0                      # engelden atlama: kalan süre
+var _atla_sure := 0.5
+var _atla_yol: Array = []
 var _press := 0.0                     # basılan ateş tuşu bu süre boyunca hatırlanır
 var _dash := 0.0
 var _dash_v := Vector3.ZERO
@@ -171,6 +183,8 @@ func weapon() -> String:
 
 
 func crouched() -> bool:
+	if _atla > 0.0:
+		return true
 	return in_crouch if local else _crouch_net
 
 
@@ -180,6 +194,16 @@ func aiming() -> bool:
 
 func eye() -> Vector3:
 	return global_position + Vector3(0, 1.08 if crouched() else 1.42, 0)
+
+
+## Merminin çıktığı yer: oyuncuda kamera çizgisinin omuz hizası, botlarda göz.
+func fire_from() -> Vector3:
+	return aim_from if aim_from != Vector3.INF and aim_from.distance_to(eye()) < 2.0 else eye()
+
+
+## Düşüşü karşılayan kaldırma açısı: mermi ve ok, imlecin gösterdiği uzaklıkta tam hedefe varır.
+func zero(w: String) -> float:
+	return Db.zero_angle(w, aim_uzak if aim_uzak > 0.0 else 25.0)
 
 
 func chest() -> Vector3:
@@ -230,7 +254,110 @@ func _height() -> void:
 		_cs.position.y = h * 0.5
 
 
+## Önünde atlanabilecek alçak bir engel ya da pencere var mı? {tepe, son, ust} ya da boş.
+## Camın altı 0,95 m, boşluğu 1,2 m: karakter çömelik geçer.
+func atlama_bul() -> Dictionary:
+	if mode != Rig.Mode.GROUND or frozen or _atla > 0.0 or heal_t > 0.0:
+		return {}
+	var dir := Basis(Vector3.UP, yaw) * Vector3(in_move.x, 0, -in_move.y)
+	if dir.length() < 0.2:
+		dir = Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	dir = dir.normalized()
+	var sp := get_world_3d().direct_space_state
+	var p := global_position
+	var d := INF
+	for y in [0.4, 0.8]:
+		var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, y, 0), p + Vector3(0, y, 0) + dir * 1.25, 4))
+		if not h.is_empty():
+			d = minf(d, Vector2(h.position.x - p.x, h.position.z - p.z).length())
+	if d == INF:
+		return {}
+	var ust := _yuzey(sp, p + dir * (d + 0.12), p.y + 1.55, p.y + 0.3)
+	if ust == -INF or ust - p.y < 0.45:
+		return {}
+	var tepe := p + dir * (d + 0.12)
+	tepe.y = ust + 0.04
+	if not _sigar(sp, tepe, 1.05, 0.27):
+		return {}
+	# arkası: engel bitiyorsa öteye, bitmiyorsa (ya da arkası uçurumsa) üstüne
+	var ustte := tepe + dir * 0.3
+	var durulur: bool = absf(_yuzey(sp, ustte, ust + 0.4, ust - 0.3) - ust) < 0.2 and _sigar(sp, ustte, 1.22, 0.3)
+	for k in range(1, 7):
+		var q := p + dir * (d + 0.12 + 0.25 * k)
+		var y := _yuzey(sp, q, ust + 0.4, p.y - 3.4)
+		if y == -INF:
+			break
+		if y < ust - 0.35:
+			if durulur and y < ust - 1.6:
+				break
+			var son := q + dir * 0.42
+			var yy := _yuzey(sp, son, ust + 0.4, p.y - 3.4)
+			if yy > -INF:
+				son.y = yy + 0.03
+				if _sigar(sp, son, 1.22, 0.32):
+					return {tepe = tepe, son = son, ust = ust - p.y}
+			break
+	if durulur:
+		return {tepe = tepe, son = ustte, ust = ust - p.y}
+	return {}
+
+
+func _yuzey(sp: PhysicsDirectSpaceState3D, q: Vector3, y0: float, y1: float) -> float:
+	var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, y0, q.z), Vector3(q.x, y1, q.z), 5))
+	return -INF if h.is_empty() else h.position.y
+
+
+func _sigar(sp: PhysicsDirectSpaceState3D, ayak: Vector3, boy: float, r: float) -> bool:
+	var c := CapsuleShape3D.new()
+	c.radius = r
+	c.height = boy
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = c
+	q.collision_mask = 5
+	q.transform.origin = ayak + Vector3(0, boy * 0.5 + 0.04, 0)
+	return sp.intersect_shape(q, 1).is_empty()
+
+
+func _atlama_basla(a: Dictionary) -> void:
+	_atla_yol = [global_position, a.tepe, a.son]
+	_atla_sure = (0.36 + a.ust * 0.12) * (game.kova.atlama_k(self) if game.kova else 1.0)
+	_atla = _atla_sure
+	in_jump = false
+	rig.squash(-0.2)
+	if not silent():
+		Sfx.at("zipla", position)
+
+
+## Atlayış: engelin tepesinden geçen eğri. Bitince koşusuna devam eder.
+func _atlama_yurut(dt: float) -> void:
+	_atla -= dt
+	var k := clampf(1.0 - _atla / _atla_sure, 0.0, 1.0)
+	var a: Vector3 = _atla_yol[0]
+	var t: Vector3 = _atla_yol[1]
+	var b: Vector3 = _atla_yol[2]
+	var once := global_position
+	# yarısında tepede, sonra iner
+	var q := a.lerp(t, k * 2.0) if k < 0.5 else t.lerp(b, k * 2.0 - 1.0)
+	q.y = lerpf(a.y, t.y, sin(minf(k * 2.0, 1.0) * PI * 0.5)) if k < 0.5 else lerpf(t.y, b.y, pow(k * 2.0 - 1.0, 1.8))
+	global_position = q
+	velocity = (q - once) / maxf(dt, 0.001)
+	if _atla <= 0.0:
+		global_position = b
+		velocity = Vector3(velocity.x, 0, velocity.z).limit_length(Db.WALK)
+		_was_floor = false
+		_fall_v = 0.0
+
+
 func _simulate(dt: float) -> void:
+	if _atla > 0.0:
+		_atlama_yurut(dt)
+		in_jump = false
+		return
+	if in_jump and _dash <= 0.0 and mode == Rig.Mode.GROUND:
+		var a := atlama_bul()
+		if not a.is_empty():
+			_atlama_basla(a)
+			return
 	var b := Basis(Vector3.UP, yaw)
 	var dir := (b * Vector3(in_move.x, 0, -in_move.y)).limit_length(1.0)
 	match mode:
@@ -268,6 +395,10 @@ func _simulate(dt: float) -> void:
 			if _stagger > 0.0:
 				_stagger -= dt
 				sp *= 0.35
+			if game.kova:
+				sp *= game.kova.speed_k(self, sprint, dt)
+			elif game.tk:
+				sp *= game.tk.speed_k(self)
 			# kalkış ve duruş ağırlıklı: birden tam hıza çıkmaz
 			var acc := 13.0 if is_on_floor() else 2.4
 			velocity.x = lerpf(velocity.x, dir.x * sp, 1.0 - exp(-dt * acc))
@@ -300,9 +431,10 @@ func _simulate(dt: float) -> void:
 		_back_to_isle()
 		return
 	var r := Vector2(position.x, position.z).length()
-	if r > 152.0:
-		position.x *= 152.0 / r
-		position.z *= 152.0 / r
+	var lim: float = game.world.limit
+	if r > lim:
+		position.x *= lim / r
+		position.z *= lim / r
 	var gy: float = game.world.height(position.x, position.z)
 	if position.y < gy - 1.5:
 		position.y = gy + 0.3
@@ -324,6 +456,7 @@ func _back_to_isle() -> void:
 
 ## Seçim adasında bıçak öldürmez, iter.
 func push(dir: Vector3) -> void:
+	_atla = 0.0
 	velocity += dir * 7.0 + Vector3(0, 2.6, 0)
 	_was_floor = false
 	_stagger = 0.7
@@ -472,7 +605,7 @@ func _reload_done() -> void:
 
 
 func use_heal() -> void:
-	if heal_t > 0.0 or hp >= Db.MAX_HP - 0.5 or mode != Rig.Mode.GROUND:
+	if heal_t > 0.0 or hp >= max_hp - 0.5 or mode != Rig.Mode.GROUND:
 		return
 	var k := ""
 	if heals.ilkyardim > 0 and (hp < 55.0 or heals.sargi <= 0):
@@ -497,7 +630,7 @@ func spread_deg() -> float:
 	var s: float = W.nisanli if in_aim else W.dagilma
 	s += Vector2(velocity.x, velocity.z).length() * Db.RUN_SPREAD * (0.5 if in_aim else 1.0)
 	if not is_on_floor():
-		s += 2.4
+		s += 1.6
 	if in_crouch:
 		s *= 0.75
 	return s + bloom * (0.6 if in_aim else 1.0)
@@ -518,6 +651,8 @@ func _try_fire(w: String) -> void:
 	var W: Dictionary = Db.WEAPONS[w]
 	if fire_cd > 0.0 or reload_t > 0.0 or (not W.oto and not in_fire_new):
 		return
+	if game.kova and not game.kova.can_swing(self):
+		return
 	if w == "bicak":
 		fire_cd = 1.0 / W.hiz
 		_press = 0.0
@@ -534,13 +669,12 @@ func _try_fire(w: String) -> void:
 	_press = 0.0
 	fire_cd = 1.0 / W.hiz
 	hot = 1.2
-	var from := eye()
+	var from := fire_from()
 	var dirs := PackedVector3Array()
 	var sp := deg_to_rad(spread_deg())
 	var side := aim_dir.cross(Vector3.UP).normalized()
 	var up := side.cross(aim_dir)
-	# silah düz atar, ok hafif yukarıdan
-	var base := (aim_dir + up * tan(Db.zero_angle(w))).normalized()
+	var base := (aim_dir + up * tan(zero(w))).normalized()
 	for i in W.get("sacma", 1):
 		var r := sqrt(randf()) * sp
 		var a := randf() * TAU
@@ -560,20 +694,42 @@ func _try_fire(w: String) -> void:
 func _melee(W: Dictionary) -> void:
 	var hits: Array = []
 	var fwd := Vector3(aim_dir.x, 0, aim_dir.z).normalized()
+	var md: Node = game.kova
+	var reach: float = md.reach(self) if md else W.menzil
+	var best: Node = null
+	var bd := INF
 	for f in game.fighters:
 		if f == self or not f.alive:
+			continue
+		# kovalayan yalnız kaçanlara dokunur
+		if (md and md.is_chaser(self) and md.is_chaser(f)) or (game.tk and f.takim == takim):
 			continue
 		var d: Vector3 = f.global_position - global_position
 		if absf(d.y) > 1.6:
 			continue
 		d.y = 0
-		if d.length() < W.menzil and (d.length() < 0.8 or fwd.dot(d.normalized()) > 0.55) and game.clear_line(chest(), f.chest()):
-			hits.append([f.slot, W.hasar, false])
-			break
+		if d.length() < reach and d.length() < bd and (d.length() < 0.8 or fwd.dot(d.normalized()) > 0.55) and game.clear_line(chest(), f.chest()):
+			best = f
+			bd = d.length()
+			if not md:
+				break
+	if best:
+		hits.append([best.slot, W.hasar, false])
 	game.show_shot(self, "bicak", chest(), PackedVector3Array())
 	game.up(self, "c_fire", [0, chest(), PackedVector3Array()])
 	for h in hits:
 		game.up(self, "c_hit", [0, h[0], h[1], false])
+	if md:
+		if md.is_chaser(self):
+			fire_cd = 0.45
+			# barikata vurmak onu kırar
+			if hits.is_empty():
+				var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(chest(), chest() + fwd * 2.3, 4))
+				if not h.is_empty() and h.collider.has_meta("siper"):
+					game.up(self, "c_wall", [h.collider.get_meta("siper"), 1.0])
+					Sfx.at("tahta", h.position, 0.0, 1.2)
+		else:
+			fire_cd = Db.KOVA.it_bekle if not hits.is_empty() else 0.6
 
 
 func _throw(k: String) -> void:
@@ -585,7 +741,7 @@ func _throw(k: String) -> void:
 	hot = 0.8
 	rig.swing()
 	var d := (aim_dir + Vector3(0, 0.22, 0)).normalized()
-	game.up(self, "c_throw", [k, eye() + d * 0.4, d * 19.0 + velocity * 0.4])
+	game.up(self, "c_throw", [k, fire_from() + d * 0.2, d * 19.0 + velocity * 0.4])
 	game.inv_changed(self)
 	if gren[k] <= 0:
 		next_grenade()
@@ -594,10 +750,18 @@ func _throw(k: String) -> void:
 
 
 func use_ability(second: bool) -> void:
+	if game.kova:
+		if not second:
+			game.kova.use_item(self)
+		return
+	if game.tk and game.tk.kral_mi(self):
+		game.tk.kral_yetenek(self, second)
+		return
 	if mode != Rig.Mode.GROUND or not alive or frozen or game.phase == 0:
 		return
 	var k: String = Db.CHARS[ch].yetenek
 	if ab_gap > 0.0:
+
 		if mine:
 			Sfx.ui("bos", -6.0, 0.6)
 		return
@@ -739,6 +903,35 @@ func _eff_end(k: String) -> void:
 		rig.mark(false)
 
 
+## Takım modunda yeniden doğma: yeni karakter, dolu can, boş envanter.
+func revive(c: int, p: Vector3, y: float) -> void:
+	for k in eff.keys():
+		eff.erase(k)
+	alive = true
+	max_hp = Db.MAX_HP
+	hp = max_hp
+	armor = 0.0
+	collision_layer = 2
+	guns = [null, null]
+	gren = {el = 0, molotof = 0, sisb = 0}
+	heals = {sargi = 0, ilkyardim = 0}
+	cur = 2
+	ab_cd = 0.0
+	ab2 = ""
+	ab2_n = 0
+	ab_gap = 0.0
+	heal_t = 0.0
+	reload_t = 0.0
+	fire_cd = 0.0
+	_stagger = 0.0
+	_dash = 0.0
+	_atla = 0.0
+	become(c)
+	teleport(p, y)
+	placed = true
+	frozen = false
+
+
 func die() -> void:
 	alive = false
 	hp = 0.0
@@ -749,6 +942,8 @@ func die() -> void:
 	rig.glow(Color(0, 0, 0, 0))
 	rig.mark(false)
 	rig.set_weapon("")
+	item = ""
+	item_n = 0
 	if tag:
 		tag.visible = false
 	for k in eff.keys():
@@ -873,7 +1068,7 @@ func _process(dt: float) -> void:
 	var v := velocity if local else _vel_net
 	var lv := Basis(Vector3.UP, -yaw) * v
 	var gnd := is_on_floor() if local else _floor_net
-	rig.set_weapon(weapon())
+	rig.set_weapon("" if game.kova else weapon())
 	var up := aiming() or hot > 0.0 or (local and in_fire)
 	rig.animate(dt, lv if not frozen else Vector3.ZERO, gnd, crouched(), 1.0 if up else 0.0, pitch, mode)
 	if tag and tag.visible:

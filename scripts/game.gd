@@ -66,10 +66,15 @@ var _all_placed := 0.0
 var _path_budget := 0
 var _zone_mesh: MeshInstance3D
 var _my_bag := -1
+var mode := "klasik"
+var md: Node = null               # klasik dışındaki modların kuralları
+var kova: Node = null             # = md, kovalamaca modunda (mode_kova.gd)
+var tk: Node = null               # = md, takım modunda (mode_takim.gd)
 
 
 func setup(c: Dictionary) -> void:
 	cfg = c
+	mode = cfg.get("mode", "klasik")
 	server = Net.multiplayer.is_server()
 	rng.randomize()
 	if cfg.get("test", false):
@@ -80,17 +85,44 @@ func _ready() -> void:
 	# kurulum karelere yayılır; bitene kadar döngüler durur
 	set_process(false)
 	set_physics_process(false)
-	world = World.new()
+	world = World.new() if mode == "klasik" else preload("res://scripts/world_mod.gd").new()
+	if mode != "klasik":
+		world.harita = mode
 	add_child(world)
 	await world.build(cfg.seed, func(k: float) -> void: loading.emit(k * 0.7))
 	loading.emit(0.75)
-	isle = Island.new()
-	add_child(isle)
-	isle.build(cfg.seed, cfg.list.size())
+	if mode == "klasik":
+		isle = Island.new()
+		add_child(isle)
+		isle.build(cfg.seed, cfg.list.size())
 	add_child(preload("res://scripts/quality.gd").new())
 	fx = Fx.new()
 	add_child(fx)
 	_make_zone_mesh()
+	# kovalamaca modları: ada yok, herkes alanda rastgele yerde ve rastgele görünüşle başlar
+	var spots: Array = []
+	var looks: Array = []
+	if mode != "klasik":
+		phase = 1
+		if mode in Db.TAKIM_MODLARI:
+			tk = preload("res://scripts/mode_takim.gd").new()
+			md = tk
+		else:
+			kova = preload("res://scripts/mode_kova.gd").new()
+			md = kova
+		add_child(md)
+		md.setup(self, mode, cfg.seed)
+		spots = md.spots(cfg.list.size(), cfg.seed)
+		var lr := RandomNumberGenerator.new()
+		lr.seed = cfg.seed + 13
+		while looks.size() < cfg.list.size():
+			var l := range(Db.CHAR_COUNT)
+			for i in range(l.size() - 1, 0, -1):
+				var j := lr.randi() % (i + 1)
+				var tmp: int = l[i]
+				l[i] = l[j]
+				l[j] = tmp
+			looks.append_array(l)
 	var sr := RandomNumberGenerator.new()
 	sr.seed = cfg.seed + 99
 	var a0 := sr.randf() * TAU
@@ -104,7 +136,13 @@ func _ready() -> void:
 		f.mine = info.slot == my_slot and not info.bot
 		f.local = f.mine or (server and info.bot)
 		add_child(f)
-		f.setup(self, info, Vector3(p.x, Db.ISLE_Y + Db.DROP_HEIGHT, p.y))
+		f.takim = info.get("takim", -1)
+		f.setup(self, info, spots[i] if md else Vector3(p.x, Db.ISLE_Y + Db.DROP_HEIGHT, p.y))
+		if md:
+			f.become(looks[i])
+			var sp: Vector3 = spots[i]
+			f.teleport(sp, md.bakis(f, sp))
+			f.placed = true
 		fighters.append(f)
 		by_slot[f.slot] = f
 		if f.mine:
@@ -113,9 +151,13 @@ func _ready() -> void:
 	add_child(cam_ctl)
 	cam_ctl.auto = auto
 	cam_ctl.setup(self, me)
+	if md:
+		cam_ctl.jump_to(me.yaw)
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
+	if tk:
+		tk.hazirla()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	loading.emit(0.85)
@@ -163,7 +205,14 @@ func _physics_process(dt: float) -> void:
 	_path_budget = 2
 	if server and not started:
 		_wait += dt
-		if Net.all_loaded() or _wait > 40.0:
+		if (Net.all_loaded() or _wait > 40.0) and md:
+			started = true
+			Net.to_all("s_md", ["s_go", []])
+			var here0: Array = Net.roster.map(func(r): return r.slot)
+			for f in fighters:
+				if not f.is_bot and not f.slot in here0:
+					player_left(f.slot)
+		elif Net.all_loaded() or _wait > 40.0:
 			started = true
 			var ch: Array = []
 			while ch.size() < fighters.size():
@@ -221,6 +270,12 @@ func _server(dt: float) -> void:
 			_wait = -999.0
 			Net.end_match()
 		return
+	if md:
+		md.server(dt)
+		if tk:
+			_server_bags(dt)
+			_server_effects(dt)
+		return
 	_server_bags(dt)
 	if phase == 0:
 		_server_pick(dt)
@@ -237,10 +292,18 @@ func _server(dt: float) -> void:
 		for f in fighters:
 			if f.alive and Vector2(f.global_position.x, f.global_position.z).distance_to(z[0]) > z[1]:
 				_hurt(f, zone.dmg, -1, "alan", false, true)
-	# iyileşme yeteneği
+	_server_effects(dt)
+	# gökten yarış çantası
+	if _drops < Db.AIRDROPS.size() and t > Db.AIRDROPS[_drops]:
+		_drops += 1
+		_airdrop()
+
+
+## İyileşme yeteneği ve yerdeki ateş.
+func _server_effects(dt: float) -> void:
 	for f in fighters:
-		if f.alive and f.has_eff("sifa") and f.hp < Db.MAX_HP:
-			f.hp = minf(f.hp + Db.ABILITIES.sifa.can / Db.ABILITIES.sifa.sure * dt, Db.MAX_HP)
+		if f.alive and f.has_eff("sifa") and f.hp < f.max_hp:
+			f.hp = minf(f.hp + Db.ABILITIES.sifa.can / Db.ABILITIES.sifa.sure * dt, f.max_hp)
 			if Engine.get_physics_frames() % 15 == 0:
 				Net.to_all("s_hp", [f.slot, f.hp, f.armor, -1, 0.0, false, "sifa"])
 	# ateş
@@ -256,10 +319,21 @@ func _server(dt: float) -> void:
 				var d: Vector3 = f.global_position - fi[0]
 				if f.alive and Vector2(d.x, d.z).length() < Db.GRENADES.molotof.yaricap and absf(d.y) < 1.8:
 					_hurt(f, Db.GRENADES.molotof.hasar * 0.5, fi[2], "molotof", false, true)
-	# gökten yarış çantası
-	if _drops < Db.AIRDROPS.size() and t > Db.AIRDROPS[_drops]:
-		_drops += 1
-		_airdrop()
+
+
+## Takım modunda aynı takımdan mı? Diğer modlarda herkes tek başınadır.
+func dost(a: Fighter, b: Fighter) -> bool:
+	return a == b or (tk != null and a.takim == b.takim)
+
+
+## Merminin içinden geçtiği gövdeler: atanın kendisi ve takım arkadaşları.
+func _gecer(f: Fighter) -> Array[RID]:
+	var l: Array[RID] = [f.get_rid()]
+	if tk:
+		for o in fighters:
+			if o != f and o.takim == f.takim:
+				l.append(o.get_rid())
+	return l
 
 
 func _new_id() -> int:
@@ -432,6 +506,12 @@ func s_snap(a: PackedByteArray) -> void:
 # --------------------------------------------------------------------- can ---
 
 func _hurt(f: Fighter, dmg: float, by: int, how: String, head: bool, raw: bool = false) -> void:
+	if kova:
+		return
+	if tk:
+		dmg = tk.hasar(f, dmg, by, how)
+		if dmg <= 0.0:
+			return
 	if not f.alive or over or phase == 0 or f.frozen and how != "ayrildi":
 		return
 	if f.has_eff("kabuk"):
@@ -483,6 +563,10 @@ func _kill(f: Fighter, by: int, how: String) -> void:
 	var o: Fighter = by_slot.get(by)
 	if o and o != f:
 		o.kills += 1
+	if tk:
+		Net.to_all("s_kill", [f.slot, by, how, 0, o.kills if o else 0])
+		tk.oldu(f, o, how)
+		return
 	# ölenin eşyaları yağmalanır
 	var its: Array = _inv.get(f.slot, [])
 	if f.local:
@@ -577,7 +661,7 @@ func c_fall(slot: int, dmg: float) -> void:
 func c_heal(slot: int, k: String) -> void:
 	var f: Fighter = by_slot[slot]
 	if f.alive and Db.HEALS.has(k):
-		f.hp = minf(f.hp + Db.HEALS[k].can, Db.MAX_HP)
+		f.hp = minf(f.hp + Db.HEALS[k].can, f.max_hp)
 		Net.to_all("s_hp", [slot, f.hp, f.armor, -1, 0.0, false, k])
 
 
@@ -589,6 +673,8 @@ func c_fire(slot: int, wi: int, from: Vector3, dirs: PackedVector3Array) -> void
 		return
 	if not f.local and from.distance_to(f.global_position) > 8.0:
 		return
+	if tk:
+		tk.ates_etti(slot)
 	var w: String = Db.WEAPON_ORDER[wi]
 	var key := "%d:%d" % [slot, wi]
 	_credit[key] = mini(_credit.get(key, 0) + maxi(dirs.size(), 1), 45)
@@ -614,6 +700,9 @@ func c_hit(slot: int, wi: int, victim: int, dmg: float, head: bool) -> void:
 	_credit[key] -= 1
 	var w: String = Db.WEAPON_ORDER[wi]
 	var W: Dictionary = Db.WEAPONS[w]
+	if kova:
+		kova.on_hit(f, v, w)
+		return
 	if phase == 0:
 		if v.picked or t < _push_safe.get(victim, 0.0) or f.global_position.distance_to(v.global_position) > 4.0:
 			return
@@ -634,6 +723,8 @@ func s_push(victim: int, by: int, dir: Vector3) -> void:
 	Sfx.at("tahta", f.chest(), 0.0, 0.8)
 	if f.local:
 		f.push(dir)
+		if kova and kova.is_chaser(f):
+			f._stagger = Db.KOVA.it_sersem
 	if f == me:
 		cancel_bag()
 		cam_ctl.add_trauma(0.4)
@@ -655,7 +746,9 @@ func show_shot(f: Fighter, w: String, from: Vector3, dirs: PackedVector3Array) -
 		return
 	f.hot = 1.2
 	f.rig.kick(0.5 + W.sarsinti * 2.0)
-	if w == "yay":
+	if w == "sakiz":
+		Sfx.at("s_yay", f.eye(), -4.0, 1.7)
+	elif w == "yay":
 		Sfx.at("s_yay", f.eye(), -18.0 if quiet else 0.0)
 	else:
 		Sfx.at("s_" + w, f.eye(), -22.0 if quiet else (-5.0 if f == me else 0.0))
@@ -665,9 +758,11 @@ func show_shot(f: Fighter, w: String, from: Vector3, dirs: PackedVector3Array) -
 			shots.pop_front()
 	var scoped: bool = f == me and cam_ctl.scoped
 	var m: Vector3 = from + dirs[0] * 0.6 - Vector3(0, 0.12, 0) if scoped else f.rig.muzzle_pos()
-	if not scoped and w != "yay":
+	if not scoped and w != "yay" and w != "sakiz":
 		fx.muzzle(m, dirs[0], w in ["pompali", "sniper", "altipatlar"])
-	if w == "yay":
+	if w == "yay" or w == "sakiz":
+		if w == "sakiz":
+			m = from + dirs[0] * 0.5
 		for d in dirs:
 			bullets.append({p = from, v = d * W.v, g = Db.ARROW_G, w = w, f = f, own = f.local, d = 0.0, off = m - from, m = fx.bullet(w), from = m, near = false})
 		_move_bullets(0.0)
@@ -676,9 +771,10 @@ func show_shot(f: Fighter, w: String, from: Vector3, dirs: PackedVector3Array) -
 	var space := get_world_3d().direct_space_state
 	var hits := {}
 	var reach := minf(Db.INSTANT, W.menzil)
+	var gecer := _gecer(f)
 	for d in dirs:
 		var end := from + d * reach
-		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, end, 7, [f.get_rid()]))
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, end, 11, gecer))
 		var b := {p = end, v = d * W.v, g = Db.BULLET_G, w = w, f = f, own = f.local, d = reach, off = Vector3.ZERO, m = null, from = m, near = false}
 		if not h.is_empty():
 			end = h.position
@@ -714,7 +810,7 @@ func _move_bullets(dt: float) -> void:
 		if dt > 0.0:
 			b.v.y -= b.g * dt
 			var n: Vector3 = b.p + b.v * dt
-			var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(b.p, n, 7, [b.f.get_rid()]))
+			var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(b.p, n, 11, _gecer(b.f)))
 			if not h.is_empty():
 				gone = true
 				n = h.position
@@ -748,7 +844,7 @@ func _bullet_hit(b: Dictionary, h: Dictionary, hits: Dictionary) -> void:
 		var W: Dictionary = Db.WEAPONS[b.w]
 		var head: bool = h.position.y - c.global_position.y > (0.78 if c.crouched() else Db.HEAD_Y)
 		var fall := 1.0
-		if not W.get("durbun", false) and b.w != "yay":
+		if not W.get("durbun", false) and b.w != "yay" and b.w != "sakiz":
 			fall = lerpf(1.0, 0.55, clampf((b.d / W.menzil - 0.3) / 0.7, 0.0, 1.0))
 		var k := "%d:%d:%s" % [b.f.slot, c.slot, b.w]
 		if not hits.has(k):
@@ -759,6 +855,9 @@ func _bullet_hit(b: Dictionary, h: Dictionary, hits: Dictionary) -> void:
 	if b.w == "yay":
 		fx.stuck_arrow(h.position, b.v.normalized())
 		Sfx.at("tahta", h.position, -8.0, 1.6)
+	elif b.w == "sakiz":
+		fx.burst(h.position, Color("ff7fc8"), {n = 10, hiz = 2.5, omur = 0.6, boy = 0.08})
+		return
 	var col := Color("a98a5f")
 	if c.collision_layer == 1 and h.position.y < Db.ISLE_Y - 40.0:
 		var g: Color = world._w(h.position.x, h.position.z)
@@ -865,7 +964,7 @@ func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 
 
 func clear_line(a: Vector3, b: Vector3) -> bool:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 5)).is_empty()
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 9)).is_empty()
 
 
 # ----------------------------------------------------------------- yetenek ---
@@ -904,19 +1003,32 @@ func s_ability(slot: int, k: String, pos: Vector3, yaw: float, id: int = 0) -> v
 			fx.burst(mid, Color("ffd35a"), {n = 24, hiz = 9.0, omur = 0.5, boy = 0.07, yayilma = 180.0, yer = 0.0, emit = 1.6})
 			if f == me:
 				for o in fighters:
-					if o != me and o.alive and o.global_position.distance_to(pos) < D.menzil:
+					if not dost(o, me) and o.alive and o.global_position.distance_to(pos) < D.menzil:
 						o.eff.isaret = D.sure
 						o.rig.mark(true)
 		"siper":
-			_wall(pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, -1.6), yaw, id)
+			_wall(pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, -Db.DUVAR_ILERI), yaw, id)
+			if walls.has(id):
+				walls[id].takim = f.takim
 		"sis":
 			_smoke(pos, D.yaricap, D.sure, Color("b9d873"))
 
 
-func _wall(p: Vector3, yaw: float, id: int) -> void:
+## Kovalamaca modlarına giden genel mesajlar: s_md herkese, c_md oda sahibine.
+func s_md(k: String, a: Array) -> void:
+	if md and k.begins_with("s_") and md.has_method(k):
+		md.callv(k, a)
+
+
+func c_md(slot: int, k: String, a: Array) -> void:
+	if md and k.begins_with("c_") and md.has_method(k):
+		md.callv(k, [slot] + a)
+
+
+func _wall(p: Vector3, yaw: float, id: int, hp: float = Db.ABILITIES.siper.can, dur: float = Db.ABILITIES.siper.sure) -> void:
 	p.y = _floor_y(p + Vector3(0, 0.6, 0)) - 0.1
 	var b := StaticBody3D.new()
-	b.collision_layer = 4
+	b.collision_layer = 12
 	b.collision_mask = 0
 	b.set_meta("siper", id)
 	var cs := CollisionShape3D.new()
@@ -930,11 +1042,11 @@ func _wall(p: Vector3, yaw: float, id: int) -> void:
 	add_child(b)
 	b.position = p
 	b.rotation.y = yaw
-	walls[id] = {b = b, hp = Db.ABILITIES.siper.can}
+	walls[id] = {b = b, hp = hp}
 	m.scale.y = 0.05
 	var tw := b.create_tween()
 	tw.tween_property(m, "scale:y", 1.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(Db.ABILITIES.siper.sure - 0.5)
+	tw.tween_interval(dur - 0.5)
 	tw.tween_property(m, "scale:y", 0.02, 0.3)
 	tw.tween_callback(func() -> void:
 		walls.erase(id)
@@ -1152,6 +1264,8 @@ func near_bag() -> Bag:
 
 
 func interact(pressed: bool, held: bool) -> void:
+	if md and md.interact(pressed):
+		return
 	if _my_bag >= 0:
 		var b: Bag = bags.get(_my_bag)
 		if b == null or me.global_position.distance_to(b.ground) > Db.BAG_RANGE:

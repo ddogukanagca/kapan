@@ -6,6 +6,16 @@
   // ücretsiz sunucu uyuyorsa sayfa yüklenirken uyandır
   if (window.KAPAN_SUNUCU) fetch(window.KAPAN_SUNUCU + '/saglik', { mode: 'no-cors' }).catch(function () {});
 
+  // Chrome fare kilitliyken ara sıra sahte büyük hareket yollar (kamera kendi kendine döner).
+  // Ham fare girdisi bunu önler; desteklemeyen tarayıcı eski yolu kullanır.
+  var kilit = Element.prototype.requestPointerLock;
+  if (kilit) Element.prototype.requestPointerLock = function () {
+    var el = this, p;
+    try { p = kilit.call(el, { unadjustedMovement: true }); } catch (e) { return kilit.call(el); }
+    if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotSupportedError') kilit.call(el); });
+    return p;
+  };
+
   // Kötü internette oyun dosyası yarıda kopabilir; yükleme çubuğu öyle kalmasın, sayfa yeniden denesin.
   function koptu(m) {
     if (!document.getElementById('status')) return; // oyun açıldıysa karışma

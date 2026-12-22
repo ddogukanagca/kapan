@@ -60,25 +60,27 @@ const ABILITIES := {
 const ABILITY_GAP := 3.0         # iki yetenek arka arkaya basılamaz
 
 ## Sıra ağda sayı olarak gider, araya ekleme yapma, sona ekle.
-const WEAPON_ORDER := ["bicak", "tabanca", "altipatlar", "makineli", "pompali", "tufek", "sniper", "yay"]
+const WEAPON_ORDER := ["bicak", "tabanca", "altipatlar", "makineli", "pompali", "tufek", "sniper", "yay", "sakiz"]
 ## v: mermi hızı m/sn. agir: taşırken hız çarpanı.
 ## sekme: yukarı tepme (derece). dagilma: kalçadan, nisanli: nişandayken (derece).
 const WEAPONS := {
 	bicak = {ad="Bıçak", hasar=40.0, hiz=1.8, menzil=2.3, sarjor=0, sekme=0.0, dagilma=0.0, nisanli=0.0, kafa=1.0, oto=true, sarsinti=0.05, agir=1.05, v=0.0},
-	tabanca = {ad="Tabanca", hasar=20.0, hiz=5.5, menzil=160.0, sarjor=12, doldur=1.4, sekme=0.9, dagilma=0.9, nisanli=0.3, kafa=1.7, oto=false, sarsinti=0.10, agir=1.0, v=260.0},
-	altipatlar = {ad="Altıpatlar", hasar=48.0, hiz=1.7, menzil=200.0, sarjor=6, doldur=2.3, sekme=2.6, dagilma=0.7, nisanli=0.2, kafa=1.9, oto=false, sarsinti=0.22, agir=1.0, v=330.0},
-	makineli = {ad="Hafif Makineli", hasar=16.0, hiz=12.5, menzil=160.0, sarjor=28, doldur=1.9, sekme=0.5, dagilma=1.6, nisanli=0.6, kafa=1.4, oto=true, sarsinti=0.08, agir=0.98, v=300.0},
+	tabanca = {ad="Tabanca", hasar=20.0, hiz=5.5, menzil=160.0, sarjor=12, doldur=1.4, sekme=0.9, dagilma=0.5, nisanli=0.15, kafa=1.7, oto=false, sarsinti=0.10, agir=1.0, v=260.0},
+	altipatlar = {ad="Altıpatlar", hasar=48.0, hiz=1.7, menzil=200.0, sarjor=6, doldur=2.3, sekme=2.6, dagilma=0.4, nisanli=0.1, kafa=1.9, oto=false, sarsinti=0.22, agir=1.0, v=330.0},
+	makineli = {ad="Hafif Makineli", hasar=16.0, hiz=12.5, menzil=160.0, sarjor=28, doldur=1.9, sekme=0.5, dagilma=1.0, nisanli=0.35, kafa=1.4, oto=true, sarsinti=0.08, agir=0.98, v=300.0},
 	pompali = {ad="Pompalı", hasar=10.0, hiz=1.15, menzil=55.0, sarjor=6, doldur=2.5, sekme=3.4, dagilma=4.0, nisanli=3.2, kafa=1.25, oto=false, sacma=9, sarsinti=0.34, agir=0.96, v=250.0},
-	tufek = {ad="Piyade Tüfeği", hasar=23.0, hiz=8.0, menzil=340.0, sarjor=30, doldur=2.2, sekme=0.75, dagilma=0.85, nisanli=0.2, kafa=1.6, oto=true, sarsinti=0.11, agir=0.96, v=480.0},
+	tufek = {ad="Piyade Tüfeği", hasar=23.0, hiz=8.0, menzil=340.0, sarjor=30, doldur=2.2, sekme=0.75, dagilma=0.5, nisanli=0.1, kafa=1.6, oto=true, sarsinti=0.11, agir=0.96, v=480.0},
 	sniper = {ad="Keskin Nişancı", hasar=78.0, hiz=0.7, menzil=520.0, sarjor=5, doldur=2.9, sekme=5.0, dagilma=3.4, nisanli=0.02, kafa=2.0, oto=false, durbun=true, sarsinti=0.4, agir=0.94, v=620.0},
-	yay = {ad="Yay", hasar=48.0, hiz=1.3, menzil=170.0, sarjor=1, doldur=0.9, sekme=0.5, dagilma=1.6, nisanli=0.15, kafa=1.8, oto=false, sarsinti=0.05, agir=1.0, v=80.0, sessiz=true},
+	yay = {ad="Yay", hasar=48.0, hiz=1.3, menzil=170.0, sarjor=1, doldur=0.9, sekme=0.5, dagilma=0.7, nisanli=0.05, kafa=1.8, oto=false, sarsinti=0.05, agir=1.0, v=80.0, sessiz=true},
+	# Salgın eşyası: hasar vermez, vurduğu kovalayanı yavaşlatır.
+	sakiz = {ad="Sakız Tabancası", hasar=0.0, hiz=2.5, menzil=50.0, sarjor=3, sekme=0.3, dagilma=0.8, nisanli=0.3, kafa=1.0, oto=false, sarsinti=0.03, agir=1.0, v=60.0, sessiz=true},
 }
 ## Silah mermisi bu mesafeye kadar anında ve düz gider (ilk sürümün hissi).
 ## Ötesinde uçuş süresi ve düşüş başlar: çok uzaktakinin önüne ve üstüne nişan alınır.
 const INSTANT := 80.0
 const BULLET_G := 14.0
 const ARROW_G := 9.8
-const RUN_SPREAD := 0.16         # her m/sn hız için eklenen dağılma (derece); nişanda yarısı
+const RUN_SPREAD := 0.08         # her m/sn hız için eklenen dağılma (derece); nişanda yarısı
 
 const GRENADE_ORDER := ["el", "molotof", "sisb"]
 const GRENADES := {
@@ -115,6 +117,74 @@ const ZONES := [
 	[24.0, 22.0, 0.0, 16.0],
 ]
 const AIRDROPS := [75.0, 160.0, 240.0]
+
+## Oyun modları (lobide seçilir). Kurallar MODLAR.md'de.
+const MODES := ["klasik", "salgin", "patates", "bayrak", "kral", "kale", "botlar"]
+const TAKIM_MODLARI := ["bayrak", "kral", "kale", "botlar"]
+const MODE_NAMES := {klasik = "Klasik", salgin = "Salgın", patates = "Sıcak Patates", bayrak = "Bayrak kapmaca",
+	kral = "Kral koruma", kale = "Kale kuşatması", botlar = "Botlara karşı"}
+const MODE_INFO := {
+	klasik = "Adaya düş, çantanı kap, silah topla, son kalan kazanır.",
+	salgin = "Enfekteler dokunarak bulaştırır. 4 dakika sağlam kalan kazanır.",
+	patates = "Bomba sendeyse birine dokunup geçir. Patlayan elenir.",
+	bayrak = "Karşı bayrağı al, üssüne getir. 3 bayrak kazanır.",
+	kral = "Kralın ortadaki tahtta 40 saniye dursun ya da karşı kralı düşürün. 2 tur alan kazanır.",
+	kale = "Biri kaleyi savunur, diğeri sancağı almaya çalışır; sonra yer değişir.",
+	botlar = "Hep birlikte çiftliği 8 dalga haydut botlara karşı savunun.",
+}
+## Takım modlarının sayıları (saniye, metre, can).
+const TAKIM := {
+	bayrak = {ad = "Bayrak kapmaca", dogma = 12.0, hedef = 3, sure = 600.0, donus = 20.0, alma = 1.8, birakma = 3.0, tasiyan_hiz = 0.85},
+	kral = {ad = "Kral koruma", dogma = 10.0, hedef = 2, sure = 240.0, ara = 4.0, kral_can = 450.0, kral_eksik = 250.0, kral_zirh = 100.0, kral_iyi = 3.0, taht_r = 6.5, taht_sure = 40.0, aura_r = 12.0, aura_can = 4.0, aura_hasar = 1.15, kalkan_r = 14.0, kalkan_sure = 5.0, kalkan_azalt = 0.5, kalkan_bekleme = 22.0, cagri_bekleme = 40.0, alan_bas = 120.0, alan_son = 16.0, alan_hasar = 4.0, goster = 15.0, goster_sure = 3.0},
+	kale = {ad = "Kale kuşatması", hazirlik = 60.0, sure = 300.0, ara = 4.0, alma = 30.0, hak = 4.0, dogma_savunan = 12.0, dogma_saldiran = 7.0, barikat = 3, barikat_dol = 18.0, barikat_azami = 16, barikat_can = 220.0, savunan_zirh = 50.0, kamp_z = 46.0},
+	botlar = {ad = "Botlara karşı", ilk_ara = 35.0, ara_sure = 24.0, dalga_sayi = 8, dogma = 8.0, can = 2, dalga_taban = 3.0, dalga_artis = 1.0, haydut_can = [50.0, 60.0, 65.0, 75.0, 80.0, 90.0, 95.0, 100.0], haydut_hasar = [0.3, 0.45, 0.65], dusurme = 0.35},
+}
+const DUVAR_ILERI := 1.7         # duvar bu kadar öne kurulur (önizlemeyle aynı)
+const DOGUS_KORUMA := 3.0
+## Doğunca seçilen setler: iki takıma da aynı üç set açıktır.
+const SETLER := [
+	{ad = "Piyade", esya = ["tufek", "tabanca", "sargi", "sargi", "el"]},
+	{ad = "Baskın", esya = ["pompali", "makineli", "sargi", "sargi", "el"]},
+	{ad = "Avcı", esya = ["sniper", "altipatlar", "sargi", "sargi", "sisb"]},
+]
+const SET_VARSAYILAN := 0
+const SET_ZIRH := 25.0
+const KRAL_SET := ["tabanca", "mermi", "mermi", "ilkyardim", "sargi", "sargi"]
+const BOTLAR_ILK := ["tabanca", "mermi", "sargi", "sargi"]
+## Haydutların dalgalara göre silahları.
+const HAYDUT := [
+	["bicak", "yay"], ["yay", "tabanca", "bicak"], ["tabanca", "tabanca", "pompali"], ["pompali", "tabanca", "makineli"],
+	["makineli", "pompali", "altipatlar"], ["makineli", "tufek", "pompali"], ["tufek", "makineli", "sniper"], ["tufek", "pompali", "sniper", "makineli"],
+]
+const LOOT_GUN_IYI := [["makineli", 26], ["pompali", 20], ["tufek", 34], ["sniper", 16], ["altipatlar", 4]]
+## Kovalamaca modlarının ortak sayıları. Kovalayan: enfekte ya da bombacı.
+const KOVA := {
+	dokun = 1.5,        # kovalayanın dokunma uzaklığı
+	dokun_dur = 1.2,    # Salgın: birini enfekte eden bu kadar yavaşlar
+	it = 1.5,           # kaçanın itme uzaklığı
+	it_bekle = 3.0,     # itmeden sonra bekleme
+	it_sersem = 1.4,    # itilen kovalayan bu kadar sendeler
+	it_bagisik = 2.0,   # itilen bu kadar itilemez
+	pay = 0.9,          # oda sahibinin uzaklık denetimine gecikme payı
+	nefes = 3.5,        # kovalayan dolu nefesle bu kadar hızlı koşar
+	nefes_dol = 7.0,    # boş nefes bu sürede dolar
+	hiz = 1.10,         # nefesli koşu çarpanı (patateste 1.15)
+	alan_disi = 6.0,    # alanın dışında bu kadar kalan enfekte olur / elenir
+}
+const SALGIN := {
+	r = 110.0, kac = 15.0, sure = 240.0, oran = 8, goster = 60.0,
+	# daralma: [başlangıç, bitiş (oyun başından sn), yeni yarıçap]
+	alan = [[80.0, 120.0, 85.0], [140.0, 180.0, 62.0], [195.0, 225.0, 44.0]],
+	esya_ilk = 6, esya_bas = 18.0, esya_son = 5.0, esya_en_cok = 16,
+}
+const PATATES := {r = 55.0, dar = 0.86, en_az = 14.0, oran = 5, sure0 = 18.0, sure1 = 22.0, ara = 4.0, ilk = 3.0, geri = 2.0}
+const ITEMS := {
+	sakiz = {ad = "Sakız Tabancası", n = 3, yavas = 2.5, k = 0.55},
+	barikat = {ad = "Barikat", sure = 5.0, can = 2.0},
+	muz = {ad = "Muz Kabuğu", sendele = 1.5, omur = 45.0},
+	yastik = {ad = "Zıplama Yastığı", omur = 25.0, guc = 15.0},
+}
+const ITEM_ORDER := ["sakiz", "barikat", "muz", "yastik"]
 
 const BOT_NAMES := ["Çakır", "Fındık", "Paşa", "Kestane", "Limon", "Şimşek", "Boncuk", "Tarçın", "Zeytin", "Poyraz", "Mercan", "Kavak", "Tosun", "Karamel", "Yaprak", "Duman", "Pamuk", "Ceviz", "Rüzgar", "Bulut", "Kaya", "Şeker"]
 
@@ -168,12 +238,15 @@ static func icon_of(it: String) -> String:
 	return "e_" + it
 
 
-## Ok 25 metrede tam nişana gitsin diye gereken küçük kaldırma açısı. Silahlar düz atar.
-static func zero_angle(w: String) -> float:
+## Mermi d metrede tam nişana gitsin diye gereken küçük kaldırma açısı. Silahlar ilk INSTANT metre düz atar.
+static func zero_angle(w: String, d: float = 25.0) -> float:
 	var v: float = WEAPONS[w].v
-	return ARROW_G * 25.0 / (2.0 * v * v) if w == "yay" else 0.0
+	d = minf(d, WEAPONS[w].menzil)
+	if w in ["yay", "sakiz"]:
+		return 0.5 * asin(clampf(ARROW_G * d / (v * v), 0.0, 1.0))
+	return BULLET_G * pow(maxf(d - INSTANT, 0.0) / v, 2.0) * 0.5 / maxf(d, 1.0)
 
 
 ## Hedefe varış süresi: silahta ilk INSTANT metre bedava.
 static func flight(w: String, d: float) -> float:
-	return (d if w == "yay" else maxf(d - INSTANT, 0.0)) / float(WEAPONS[w].v)
+	return (d if w in ["yay", "sakiz"] else maxf(d - INSTANT, 0.0)) / float(WEAPONS[w].v)

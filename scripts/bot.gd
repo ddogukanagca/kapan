@@ -56,6 +56,18 @@ func setup(g: Node, fighter: Fighter, lvl: int) -> void:
 	_think = randf() * 0.2
 
 
+## Yeniden doğunca eski hedefler unutulur.
+func sifirla() -> void:
+	state = "GEZ"
+	_enemy = null
+	_hurt_from = null
+	_has_goal = false
+	_rest = 0.0
+	_stuck_n = 0
+	_flee_t = -9.0
+	_bag = null
+
+
 func hurt_by(o: Fighter) -> void:
 	_hurt_from = o
 	if _enemy == null:
@@ -66,6 +78,9 @@ func _physics_process(dt: float) -> void:
 	if not f.alive or f.frozen or game.over:
 		f.in_move = Vector2.ZERO
 		f.in_fire = false
+		return
+	if game.kova:
+		_kova(dt)
 		return
 	if game.phase == 0:
 		_isle(dt)
@@ -103,7 +118,206 @@ func _physics_process(dt: float) -> void:
 				f.in_crouch = true
 				f.yaw += sin(_rest * 1.3) * dt * 0.9
 			else:
-				_walk(dt, state in ["ALAN", "KAC"])
+				_walk(dt, state in ["ALAN", "KAC", "GOREV"])
+				if game.tk and state == "GOREV" and not game.walls.is_empty():
+					_siper_kir()
+
+
+# ------------------------------------------------------- kovalamaca modları ---
+
+var _prey: Fighter = null
+var _threat: Fighter = null
+var _drop_go := -1
+var _item_t := 0.0
+
+
+## Kovalayan en yakın kaçanı kovalar; kaçan kovalayandan uzaklaşır, iter, eşya kullanır.
+func _kova(dt: float) -> void:
+	var md: Node = game.kova
+	_think -= dt
+	_repath -= dt
+	_rest -= dt
+	_item_t -= dt
+	f.in_fire = false
+	f.in_aim = false
+	f.in_crouch = false
+	f.in_sprint = false
+	var hunter: bool = md.is_chaser(f)
+	if _think <= 0.0:
+		_think = 0.12 + randf() * 0.08
+		if hunter:
+			_hunt_think()
+		else:
+			_flee_think()
+	var z: Array = game.zone_now()
+	if hunter and _prey != null and _prey.alive and not md.is_chaser(_prey):
+		var d: Vector3 = _prey.global_position - f.global_position
+		var flat := Vector2(d.x, d.z).length()
+		# yakındaysa doğrudan üstüne, uzaktaysa yol bularak
+		if flat < 8.0 and absf(d.y) < 1.5 and game.clear_line(f.eye(), _prey.chest()):
+			var lead: Vector3 = _prey.global_position + _prey.velocity * clampf(flat / 7.0, 0.0, 0.5)
+			_steer(Vector2(lead.x, lead.z), true)
+			_check_stuck(dt)
+		else:
+			_walk(dt, true)
+		# nefesi az olan yakına kadar idareli koşar
+		f.in_sprint = flat < 14.0 or f.stamina > Db.KOVA.nefes * 0.9
+		# çatıya kaçanın peşinden sıçrar, ama arada dinlenir
+		if d.y > 2.2 and flat < 7.0 and f.is_on_floor() and _item_t <= 0.0:
+			_item_t = 7.0
+			f.velocity = Vector3(d.x, 0, d.z) * 0.75 + Vector3(0, 14.0, 0)
+			f.position.y += 0.05
+			f._was_floor = false
+			f._dash = 0.0
+		if flat < Db.KOVA.dokun - 0.2 and absf(d.y) < 1.4 and f.fire_cd <= 0.0 and randf() < 0.5 + level * 0.2:
+			f.aim_dir = Vector3(d.x, 0, d.z).normalized()
+			f.yaw = atan2(-d.x, -d.z)
+			f.in_fire_new = true
+		return
+	if _threat != null and _threat.alive:
+		var d: Vector3 = _threat.global_position - f.global_position
+		var flat := Vector2(d.x, d.z).length()
+		_walk(dt, true)
+		f.in_sprint = true
+		if md.kind == "salgin":
+			# itme: çok yaklaşan kovalayanı it
+			if flat < Db.KOVA.it - 0.2 and absf(d.y) < 1.4 and f.fire_cd <= 0.0 and randf() < 0.3 + level * 0.25:
+				f.aim_dir = Vector3(d.x, 0, d.z).normalized()
+				f.yaw = atan2(-d.x, -d.z)
+				f.in_fire_new = true
+			elif f.item != "" and _item_t <= 0.0:
+				_use_item(d, flat)
+		return
+	_rest = minf(_rest, 1.5)
+	_walk(dt, hunter)
+	if not _has_goal:
+		f.in_move = Vector2.ZERO
+
+
+func _hunt_think() -> void:
+	var md: Node = game.kova
+	var best: Fighter = null
+	var bs := INF
+	var nb: Array = md._noback.get(f.slot, [-1, 0.0])
+	for o in game.fighters:
+		if o == f or not o.alive or md.is_chaser(o):
+			continue
+		if o.slot == nb[0] and game.t < nb[1]:
+			continue
+		var l: float = o.global_position.distance_to(f.global_position)
+		# insan gibi: uzaktakini ancak görürse ya da sona doğru haritadan bilir
+		if md.kind == "salgin" and l > 22.0 and not md.reveal() and (l > 60.0 or not game.clear_line(f.eye(), o.chest())):
+			continue
+		# yakındakine yapışır, sık sık hedef değiştirmez
+		var s: float = l * (0.8 if o == _prey else 1.0)
+		if s < bs:
+			bs = s
+			best = o
+	_prey = best
+	if _prey:
+		var p := _prey.global_position
+		if not _has_goal or _goal.distance_to(p) > 3.0:
+			_go(p)
+			_repath = minf(_repath, 0.5)
+	elif not _has_goal:
+		# kimseyi görmüyor: alanda dolaşıp arar
+		var z: Array = game.zone_now()
+		var q: Vector2 = z[0] + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * z[1] * 0.85
+		_go(Vector3(q.x, 0, q.y))
+
+
+func _flee_think() -> void:
+	var md: Node = game.kova
+	var z: Array = game.zone_now()
+	var me2 := Vector2(f.position.x, f.position.z)
+	var near: Fighter = null
+	var nd := INF
+	for o in game.fighters:
+		if o == f or not o.alive or not md.is_chaser(o):
+			continue
+		var l: float = o.global_position.distance_to(f.global_position)
+		if l < nd:
+			nd = l
+			near = o
+	var scared := 20.0 + level * 5.0
+	if near != null and nd < scared:
+		_threat = near
+		# kovalayandan uzak, alanın içinde bir yer seç
+		if not _has_goal or _repath < 1.2 or randf() < 0.25:
+			var away := me2 - Vector2(near.position.x, near.position.z)
+			var bp := me2
+			var bv := -INF
+			var hepsi: Array = game.fighters.filter(func(o): return o.alive and md.is_chaser(o) and o.global_position.distance_to(f.global_position) < 45.0)
+			for i in 12:
+				var a := away.angle() + randf_range(-1.9, 1.9)
+				var q := me2 + Vector2.from_angle(a) * randf_range(14.0, 26.0)
+				# bütün kovalayanlardan uzak dur, birinden kaçarken ötekine koşma
+				var v := 40.0
+				for o in hepsi:
+					var op := Vector2(o.position.x, o.position.z)
+					v = minf(v, minf(q.distance_to(op), ((me2 + q) * 0.5).distance_to(op) * 1.4))
+				if not game.nav.reachable(Vector3(q.x, 0, q.y), 2.0):
+					v -= 15.0
+				var dz := q.distance_to(z[0])
+				if dz > z[1] - 4.0:
+					v -= (dz - z[1] + 4.0) * 4.0
+				if game.world.height(q.x, q.y) < game.world.water_y:
+					v -= 20.0
+				if v > bv:
+					bv = v
+					bp = q
+			_go(Vector3(bp.x, 0, bp.y))
+		return
+	_threat = null
+	# alanın dışındaysa içeri
+	if me2.distance_to(z[0]) > z[1] - 3.0:
+		var c: Vector2 = game.zone_next()[0]
+		var dir := (c - me2).normalized()
+		_go(Vector3(me2.x, 0, me2.y) + Vector3(dir.x, 0, dir.y) * minf(me2.distance_to(c), 30.0))
+		return
+	# eşyasız sağlam yakındaki eşyaya gider
+	if md.kind == "salgin" and f.item == "":
+		var bd := 40.0
+		var bp := Vector3.ZERO
+		for d in md.drops.values():
+			var l: float = d.p.distance_to(f.global_position)
+			if l < bd:
+				bd = l
+				bp = d.p
+		if bd < 40.0:
+			_go(bp)
+			return
+	if not _has_goal and _rest <= 0.0:
+		var nz: Array = game.zone_next()
+		var r: float = sqrt(randf()) * maxf(nz[1] * 0.6, 4.0)
+		var a := randf() * TAU
+		_go(Vector3(nz[0].x + cos(a) * r, 0, nz[0].y + sin(a) * r))
+
+
+func _use_item(d: Vector3, flat: float) -> void:
+	var md: Node = game.kova
+	match f.item:
+		"sakiz":
+			if flat > 4.0 and flat < 22.0 and game.clear_line(f.eye(), _threat.chest()):
+				var tp := _threat.chest() + _threat.velocity * (flat / Db.WEAPONS.sakiz.v)
+				tp.y += flat * flat * Db.ARROW_G / (2.0 * Db.WEAPONS.sakiz.v * Db.WEAPONS.sakiz.v)
+				f.aim_dir = (tp - f.eye()).normalized()
+				f.yaw = atan2(-f.aim_dir.x, -f.aim_dir.z)
+				md.use_item(f)
+				_item_t = 0.6
+		"barikat":
+			# arkasında kovalayan varken
+			if flat < 7.0 and Vector3(d.x, 0, d.z).normalized().dot(Basis(Vector3.UP, f.yaw) * Vector3(0, 0, 1)) > 0.3:
+				md.use_item(f)
+				_item_t = 2.0
+		"muz":
+			if flat < 9.0:
+				md.use_item(f)
+				_item_t = 2.0
+		"yastik":
+			if flat < 4.0:
+				md.use_item(f)
+				_item_t = 2.0
 
 
 ## Seçim adası: bir çantaya koş, başkası kaparsa yenisini seç.
@@ -161,7 +375,7 @@ func _perceive() -> void:
 	var bs := INF
 	var fwd := Basis(Vector3.UP, f.yaw) * Vector3.FORWARD
 	for o in game.fighters:
-		if o == f or not o.alive or o.mode != Rig.Mode.GROUND:
+		if o == f or not o.alive or o.mode != Rig.Mode.GROUND or game.dost(f, o):
 			continue
 		var d: Vector3 = o.global_position - f.global_position
 		var l := d.length()
@@ -207,6 +421,8 @@ func _decide() -> void:
 	var out: bool = p.distance_to(z[0]) > z[1] - 3.0
 	var dist := f.position.distance_to(_enemy.global_position) if _enemy != null else INF
 	_flee_t -= 0.18
+	if game.tk and _gorev(dist):
+		return
 	if _enemy != null and _can_see and f.hp < 38.0 and dist > 7.0 and _flee_t < -6.0 and randf() < 0.35:
 		_flee_t = 4.5
 	if _flee_t > 0.0 and _enemy != null and not out:
@@ -241,6 +457,12 @@ func _decide() -> void:
 	if f.hp < 70.0 and f.heals.sargi + f.heals.ilkyardim > 0:
 		_state("IYILES")
 		return
+	if game.tk:
+		var g: Variant = game.tk.bot_hedef(f)
+		if g != null:
+			_go(g)
+			_state("GOREV")
+			return
 	if _find_bag():
 		_state("YAGMA")
 		return
@@ -259,6 +481,60 @@ func _decide() -> void:
 		var r: float = sqrt(randf()) * maxf(nz[1] * 0.7, 4.0)
 		_go(Vector3(nz[0].x + cos(a) * r, 0, nz[0].y + sin(a) * r))
 	_state("GEZ")
+
+
+## Takım görevi çatışmadan önemliyse (bayrağı taşımak) koşar; önünü kapatan barikatı kırar.
+func _gorev(dist: float) -> bool:
+	if dist > game.tk.bot_kos(f):
+		var g: Variant = game.tk.bot_hedef(f)
+		if g != null:
+			_use_power(dist)
+			_go(g)
+			_state("GOREV")
+			return true
+	return false
+
+
+## Göreve ateş ederek yürür: yüzü düşmanda, ayağı yolda.
+func _ilerle(dt: float) -> bool:
+	var g: Variant = game.tk.bot_hedef(f)
+	if g == null:
+		return false
+	_go(g)
+	if _repath <= 0.0:
+		if not game.take_path_budget():
+			return f.in_move.length() > 0.1
+		_repath = 2.0 + randf()
+		_path = game.nav.path(f.position, _goal)
+		_pi = 1 if _path.size() > 1 else 0
+	var p := Vector2(f.position.x, f.position.z)
+	while _pi < _path.size() and p.distance_to(_path[_pi]) < 0.75:
+		_pi += 1
+	if _pi >= _path.size():
+		return false
+	var d := _path[_pi] - p
+	var l := Basis(Vector3.UP, -f.yaw) * Vector3(d.x, 0, d.y).normalized()
+	f.in_move = Vector2(l.x, -l.z)
+	_check_stuck(dt)
+	return true
+
+
+## Önündeki siperi bulur: karşı takımın barikatına ateş eder.
+func _siper_kir() -> bool:
+	var fwd := Basis(Vector3.UP, f.yaw) * Vector3.FORWARD
+	var h := f.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(f.chest(), f.chest() + fwd * 3.0, 4))
+	if h.is_empty() or not h.collider.has_meta("siper"):
+		return false
+	var w: Dictionary = game.walls.get(h.collider.get_meta("siper"), {})
+	if w.get("takim", -1) == f.takim:
+		return false
+	if f.weapon() == "bicak" and f.guns[0] != null:
+		f.select(0)
+	f.in_move = Vector2.ZERO
+	f.aim_dir = (h.position - f.eye()).normalized()
+	f.in_fire = true
+	f.in_fire_new = f.fire_cd <= 0.0
+	return true
 
 
 ## Elindeki silahla sonuç alabileceği uzaklık; ötesindekine boşuna ateş edip yerini belli etmez.
@@ -345,12 +621,14 @@ func _fight(dt: float) -> void:
 	if gun == "bicak" and dist > 14.0:
 		_go(_enemy.global_position)
 		_walk(dt, true)
+	elif game.tk and dist > 6.0 and game.tk.bot_ilerle(f) and _ilerle(dt):
+		pass
 	else:
 		f.in_move = Vector2(_side, fb).limit_length(1.0)
 		f.in_sprint = gun == "bicak"
 		if _blocked():
 			f.in_jump = true
-	f.in_aim = dist > 9.0 and gun != "bicak"
+	f.in_aim = dist > (24.0 if game.tk and game.tk.bot_ilerle(f) else 9.0) and gun != "bicak"
 	# ateş
 	if _seen_t > REACT[level] and f.aim_dir.dot(d) > cos(deg_to_rad(5.0 if dist > 10.0 else 14.0)):
 		if f.cur == 3:

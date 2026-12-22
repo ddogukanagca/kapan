@@ -25,6 +25,11 @@ func _initialize() -> void:
 		_ability_icons()
 	if _want("prop"):
 		_props()
+	if _want("prop") or _want("govde"):
+		# kayaların gövde şekli: oyunda hesaplamak yavaş tarayıcıda saniyeler alıyor
+		for k in 3:
+			var m: ArrayMesh = ResourceLoader.load("res://assets/models/kaya%d_u.res" % k, "", ResourceLoader.CACHE_MODE_IGNORE)
+			ResourceSaver.save(m.create_convex_shape(true, true), "res://assets/models/kaya%d_g.res" % k, ResourceSaver.FLAG_COMPRESS)
 	if _want("tex"):
 		_textures()
 	if _want("snd"):
@@ -534,6 +539,24 @@ func _guns() -> void:
 	sv("e_yelek", [p(BOX, Vector3(0, -.02, 0), Vector3(.18, .19, .08), "4f7a86", {r=.04}), p(BOX, Vector3(-.12, .19, 0), Vector3(.04, .06, .06), "3a5c66"), p(BOX, Vector3(.12, .19, 0), Vector3(.04, .06, .06), "3a5c66"), p(BOX, Vector3(-.09, -.08, -.08), Vector3(.06, .06, .03), "3a5c66"), p(BOX, Vector3(.09, -.08, -.08), Vector3(.06, .06, .03), "3a5c66")], .017)
 	sv("w_el", [p(EL, Vector3(0, 0, 0), Vector3(.075, .09, .075), "4f7038", {pat="kabuk"}), p(CYL, Vector3(0, .1, 0), Vector3(.03, .025, .03), L), p(BOX, Vector3(.04, .08, 0), Vector3(.012, .05, .02), L)], .015)
 	sv("w_molotof", [p(CYL, Vector3(0, 0, 0), Vector3(.05, .08, .05), "c96f2a"), p(EL, Vector3(0, .08, 0), Vector3(.05, .04, .05), "7fa65a"), p(CYL, Vector3(0, .13, 0), Vector3(.02, .05, .02), "7fa65a"), p(BOX, Vector3(.01, .2, 0), Vector3(.025, .035, .02), "f3ead2"), p(EL, Vector3(.01, .25, 0), Vector3(.025, .035, .025), "ffb52e")], .015)
+	# kovalamaca eşyaları
+	sv("w_sakiz", [
+		p(BOX, Vector3(0, .05, -.06), Vector3(.032, .042, .12), "ff7fc8", {r=.015}), p(CYL, Vector3(0, .055, -.22), Vector3(.024, .06, .024), "ffd1ea", {rot=Vector3(90, 0, 0)}),
+		p(BOX, Vector3(0, -.04, .03), Vector3(.026, .06, .034), "c94f96", {rot=Vector3(-12, 0, 0)}), p(EL, Vector3(0, .055, -.31), Vector3(.045, .045, .045), "ffb3dd"),
+		p(EL, Vector3(0, .12, -.04), Vector3(.045, .035, .06), "8fe0ff"), p(BOX, Vector3(0, -.005, -.05), Vector3(.012, .014, .03), "c94f96")], .015)
+	sv("e_barikat", [
+		p(BOX, Vector3(0, -.085, 0), Vector3(.21, .036, .024), W), p(BOX, Vector3(0, 0, 0), Vector3(.21, .036, .024), "9a6338"), p(BOX, Vector3(0, .085, 0), Vector3(.21, .036, .024), W),
+		p(BOX, Vector3(-.15, 0, .035), Vector3(.026, .13, .016), W2), p(BOX, Vector3(.15, 0, .035), Vector3(.026, .13, .016), W2),
+		p(BOX, Vector3(-.1, .085, -.026), Vector3(.008, .008, .004), M), p(BOX, Vector3(.1, -.085, -.026), Vector3(.008, .008, .004), M)], .012)
+	sv("e_muz", [
+		p(EL, Vector3(0, -.015, 0), Vector3(.05, .03, .05), "f2d64b"), p(CYL, Vector3(0, .035, 0), Vector3(.014, .03, .014), "6b4a1f"),
+		p(BOX, Vector3(.085, -.03, 0), Vector3(.06, .012, .028), "f2d64b", {rot=Vector3(0, 0, -12)}), p(BOX, Vector3(-.08, -.03, .02), Vector3(.06, .012, .028), "e9c93e", {rot=Vector3(0, 20, 12)}),
+		p(BOX, Vector3(.01, -.03, .085), Vector3(.028, .012, .06), "f2d64b", {rot=Vector3(12, 0, 0)}), p(BOX, Vector3(-.01, -.03, -.08), Vector3(.028, .012, .06), "e9c93e", {rot=Vector3(-12, 15, 0)}),
+		p(BOX, Vector3(.14, -.035, 0), Vector3(.012, .012, .02), "8a6a2a"), p(BOX, Vector3(0, -.035, .14), Vector3(.02, .012, .012), "8a6a2a")], .01)
+	sv("e_yastik", [
+		p(CYL, Vector3(0, -.06, 0), Vector3(.18, .022, .18), "4a5560"), p(CYL, Vector3(0, -.02, 0), Vector3(.075, .03, .075), "b0b8c0"),
+		p(CYL, Vector3(0, .02, 0), Vector3(.095, .012, .095), "8a949e"), p(CYL, Vector3(0, .06, 0), Vector3(.17, .028, .17), "e5484d"),
+		p(CYL, Vector3(0, .09, 0), Vector3(.1, .006, .1), "f3ead2")], .012)
 	sv("w_sisb", [p(CYL, Vector3(0, 0, 0), Vector3(.05, .1, .05), "9aa4ad"), p(CYL, Vector3(0, .02, 0), Vector3(.052, .02, .052), "4fb3a5"), p(CYL, Vector3(0, .12, 0), Vector3(.025, .025, .025), D)], .015)
 
 

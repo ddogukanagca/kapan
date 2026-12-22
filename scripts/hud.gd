@@ -229,7 +229,7 @@ func _process(dt: float) -> void:
 	var z: Array = game.zone_now()
 	var p := Vector2(me.global_position.x, me.global_position.z)
 	var out: bool = me.alive and game.phase == 1 and p.distance_to(z[0]) > z[1]
-	var low := clampf((38.0 - me.hp) / 38.0, 0.0, 1.0) if me.alive else 0.0
+	var low := clampf((38.0 - me.hp * 100.0 / me.max_hp) / 38.0, 0.0, 1.0) if me.alive else 0.0
 	var m: ShaderMaterial = vig.material
 	if out:
 		m.set_shader_parameter("renk", Color("8a4fd0"))
@@ -290,20 +290,31 @@ func _draw_all() -> void:
 	if game.cam_ctl.scoped:
 		_scope(S)
 	_top(S)
+	if game.md:
+		game.md.hud_draw(self, S)
 	if me.alive:
 		if me.mode == Rig.Mode.GROUND and not me.frozen and not game.over:
 			_cross(c)
-			_prompt(S)
-		if game.phase == 1:
+			if not game.kova:
+				_prompt(S)
+			if game.cam_ctl.kur != "":
+				_t(Vector2(c.x, S.y * 0.5 + 150), "Tekrar bas ya da sol tık: kur   •   Sağ tık: vazgeç" if game.cam_ctl.kur_ok else "Buraya sığmıyor", 19, Color(0.7, 1.0, 0.75) if game.cam_ctl.kur_ok else Ayar.C_RED.lightened(0.3), 1)
+			elif game.cam_ctl.atlanir:
+				_t(Vector2(c.x, S.y * 0.5 + 150), "%s  atla" % Ayar.key_name("zipla"), 19, Color(1, 1, 1, 0.8), 1)
+		if game.phase == 1 and not game.kova:
 			_vitals(S)
 			_abilities(S)
-		_weapons(S)
+		if not game.kova:
+			_weapons(S)
 		if me.mode != Rig.Mode.GROUND and not me.frozen:
 			var alt: float = me.global_position.y - game.ground(me.global_position)
 			_t(Vector2(c.x, S.y - 190), "%d m" % maxf(minf(alt, me.global_position.y - Db.ISLE_Y), 0.0), 34, Ayar.C_TEXT, 1, true)
 			_t(Vector2(c.x, S.y - 156), "%s%s%s%s ile yönlen, ortadaki çantalara süzül" % [Ayar.key_name("ileri"), Ayar.key_name("sol"), Ayar.key_name("geri"), Ayar.key_name("sag")], 20, Ayar.C_TEXT, 1)
 	elif not game.over:
-		_spectate(S)
+		if game.tk:
+			game.tk.dead_draw(self, S)
+		else:
+			_spectate(S)
 	if game.phase == 0 and game.started:
 		_isle_info(S)
 	_dirs_draw(c)
@@ -338,10 +349,11 @@ func _draw_all() -> void:
 
 func _top(S: Vector2) -> void:
 	var n: int = game.alive_count()
-	_box(Rect2(S.x - 176, 24, 152, 50), Color(Ayar.C_BG, 0.5), Color(Ayar.C_LINE, 0.6))
-	_t(Vector2(S.x - 130, 60), str(n), 32, Ayar.C_TEXT, 1, true)
-	_t(Vector2(S.x - 104, 57), "KALDI", 20, Ayar.C_TEXT)
-	if game.phase == 1:
+	if not game.md:
+		_box(Rect2(S.x - 176, 24, 152, 50), Color(Ayar.C_BG, 0.5), Color(Ayar.C_LINE, 0.6))
+		_t(Vector2(S.x - 130, 60), str(n), 32, Ayar.C_TEXT, 1, true)
+		_t(Vector2(S.x - 104, 57), "KALDI", 20, Ayar.C_TEXT)
+	if game.phase == 1 and not game.md:
 		_t(Vector2(S.x - 196, 58), "%d" % game.me.kills, 26, Ayar.C_GOLD, 2, true)
 		_t(Vector2(S.x - 226, 56), "Eleme", 17, Ayar.C_DIM, 2)
 	if Net.ping > 0:
@@ -372,12 +384,14 @@ func _top(S: Vector2) -> void:
 			_t(Vector2(x - 22 - vw - mid, y + 2), o.ad, 19, Color(Db.CHARS[o.ch].renk.lightened(0.4), a), 2)
 		y += 35
 	var z: Dictionary = game.zone
-	if z.i >= 0 and game.phase == 1:
+	if z.i >= 0 and game.phase == 1 and not (game.md and game.md.kind != "salgin") and game.started:
 		var r := Rect2(24, 246, 216, 32)
 		var left: float = z.t0 - game.t
 		var s := "Daralmaya"
 		var col := Ayar.C_TEXT
-		if left < 0.0:
+		if z.t0 > 1e8:
+			left = 0.0
+		elif left < 0.0:
 			left = z.t1 - game.t
 			s = "Daralıyor"
 			col = Color("d5b4f7")
@@ -395,12 +409,12 @@ func _vitals(S: Vector2) -> void:
 	var x := S.x * 0.5 - w * 0.5
 	var y := S.y - 52.0
 	_box(Rect2(x - 3, y - 3, w + 6, 30), Color(Ayar.C_BG, 0.5), Color(Ayar.C_LINE, 0.6))
-	draw.draw_rect(Rect2(x, y, w * _hp_lag / 100.0, 24), Color("ffd9c4"))
-	var hc := Color("f3ead2") if me.hp > 38.0 else Ayar.C_RED
-	draw.draw_rect(Rect2(x, y, w * me.hp / 100.0, 24), hc)
+	draw.draw_rect(Rect2(x, y, w * clampf(_hp_lag / me.max_hp, 0.0, 1.0), 24), Color("ffd9c4"))
+	var hc := Color("f3ead2") if me.hp > me.max_hp * 0.38 else Ayar.C_RED
+	draw.draw_rect(Rect2(x, y, w * clampf(me.hp / me.max_hp, 0.0, 1.0), 24), hc)
 	for i in range(1, 10):
 		draw.draw_rect(Rect2(x + w * i / 10.0 - 1, y, 2, 24), Color(0, 0, 0, 0.18))
-	draw.draw_string(Ayar.font_px, Vector2(x + 10, y + 19).round(), str(ceili(me.hp)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ayar.C_BG if me.hp > 14.0 else Color.WHITE)
+	draw.draw_string(Ayar.font_px, Vector2(x + 10, y + 19).round(), str(ceili(me.hp)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ayar.C_BG if me.hp > me.max_hp * 0.14 else Color.WHITE)
 	if me.armor > 0.5:
 		draw.draw_rect(Rect2(x - 3, y - 14, w + 6, 9), Color(Ayar.C_BG, 0.5))
 		draw.draw_rect(Rect2(x, y - 12, w * me.armor / Db.MAX_ARMOR, 5), Color("7fd0ff"))
@@ -462,6 +476,9 @@ func _weapons(S: Vector2) -> void:
 ## Sol altta üç sade simge: kendi yeteneğin, bulduğun yetenek, can. Kutu ve yazı yok, göz yormaz.
 func _abilities(S: Vector2) -> void:
 	var me: Node = game.me
+	if game.tk and game.tk.kral_mi(me):
+		game.tk.kral_ekran(self, S)
+		return
 	var own: String = Db.CHARS[me.ch].yetenek
 	var heal_n: int = me.heals.sargi + me.heals.ilkyardim
 	var big: bool = me.heals.ilkyardim > 0 and (me.hp < 55.0 or me.heals.sargi <= 0)
@@ -496,6 +513,12 @@ func _cross(c: Vector2) -> void:
 	var me: Node = game.me
 	if game.cam_ctl.scoped:
 		return
+	var bl: Vector3 = game.cam_ctl.blok
+	if bl != Vector3.INF and not game.cam_ctl.cam.is_position_behind(bl):
+		var q: Vector2 = game.cam_ctl.cam.unproject_position(bl) * draw.size / Vector2(draw.get_viewport_rect().size)
+		for sg in [1.0, -1.0]:
+			draw.draw_line(q + Vector2(-7, -7 * sg), q + Vector2(7, 7 * sg), Color(0, 0, 0, 0.6), 5.0)
+			draw.draw_line(q + Vector2(-7, -7 * sg), q + Vector2(7, 7 * sg), Ayar.C_RED, 2.5)
 	var col := Ayar.C_RED.lightened(0.15) if game.cam_ctl.aim_enemy else Color(Ayar.IMLEC[Ayar.imlec_renk], 0.95)
 	var k: float = Ayar.imlec_boy
 	var fv: float = game.cam_ctl.cam.fov
@@ -618,7 +641,7 @@ func _spectate(S: Vector2) -> void:
 	var a := clampf(_dead.t * 2.0, 0.0, 1.0)
 	if _dead.t < 5.0:
 		_t(Vector2(S.x * 0.5, y), "ELENDİN", 60, Color(Ayar.C_RED, a), 1)
-		_t(Vector2(S.x * 0.5, y + 44), "%d. oldun" % _dead.place + ("  •  " + _dead.by.ad + " vurdu" if _dead.by else ""), 26, Color(Ayar.C_TEXT, a), 1)
+		_t(Vector2(S.x * 0.5, y + 44), "%d. oldun" % _dead.place + ("  •  " + _dead.by.ad + (" verdi" if game.kova else " vurdu") if _dead.by else ""), 26, Color(Ayar.C_TEXT, a), 1)
 	var tg: Node = game.cam_ctl.target
 	if is_instance_valid(tg) and tg != game.me:
 		_t(Vector2(S.x * 0.5, S.y - 78), "İzleniyor: " + tg.ad, 26, Ayar.C_TEXT, 1)
@@ -627,7 +650,8 @@ func _spectate(S: Vector2) -> void:
 
 func _help(S: Vector2, a: float) -> void:
 	var y := 300.0
-	for e in [["al", "Çanta aç, silah al"], ["yetenek", "Kendi yeteneğin"], ["yetenek2", "Bulduğun yetenek"], ["iyiles", "Can yenile"], ["at", "Silahı at"], ["doldur", "Doldur"], ["bomba", "Bomba"], ["comel", "Çömel (sessiz)"]]:
+	var lines: Array = game.md.help_lines() if game.md else [["al", "Çanta aç, silah al"], ["yetenek", "Kendi yeteneğin"], ["yetenek2", "Bulduğun yetenek"], ["iyiles", "Can yenile"], ["at", "Silahı at"], ["doldur", "Doldur"], ["bomba", "Bomba"], ["comel", "Çömel (sessiz)"]]
+	for e in lines:
 		var w := _key(Vector2(24, y), Ayar.key_name(e[0]), Color(Ayar.C_TEXT, a))
 		_t(Vector2(24 + w + 10, y + 20), e[1], 18, Color(Ayar.C_TEXT, a))
 		y += 33
@@ -703,6 +727,8 @@ func _draw_map() -> void:
 			if f != tg and f.alive and f.has_eff("isaret"):
 				var q: Vector2 = to.call(Vector2(f.global_position.x, f.global_position.z))
 				map.draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), Ayar.C_RED)
+		if game.md:
+			game.md.map_draw(map, to, p, s)
 	var a: float = game.cam_ctl.yaw if tg == game.me else tg.yaw
 	var d := Vector2(-sin(a), -cos(a))
 	var n := Vector2(-d.y, d.x)
@@ -777,6 +803,10 @@ func over(w: int) -> void:
 	map.visible = false
 	end = _center()
 	var v := _panel(end, 1080)
+	if game.md:
+		game.md.over_panel(self, v)
+		_over_buttons(v)
+		return
 	var won: bool = w == game.me.slot
 	var wf: Node = game.by_slot.get(w)
 	_label(v, "KAZANDIN!" if won else ("%s kazandı" % wf.ad if wf else "Kazanan yok"), 42, Ayar.C_GOLD)
@@ -827,6 +857,10 @@ func over(w: int) -> void:
 				_label(d, game.by_slot[k[1]].ad, 17, Ayar.C_TEXT)
 		else:
 			_label(d, "Hayatta kaldı" if f.slot == w else "-", 17, Color("7fd06a"))
+	_over_buttons(v)
+
+
+func _over_buttons(v: Control) -> void:
 	if Net.is_server():
 		var b := Ayar.gold_button(Button.new())
 		b.text = "Odaya dön"

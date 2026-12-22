@@ -1,5 +1,5 @@
 extends VBoxContainer
-## Ayar kutusu: ana menüde ve oyun içi menüde aynısı kullanılır. Üç sekme: nişan, klavye, görüntü.
+## Ayar kutusu: ana menüde ve oyun içi menüde aynısı kullanılır. Dört sekme: grafik, nişan, klavye, ses.
 
 var _body: VBoxContainer
 var _tabs: Array[Button] = []
@@ -11,9 +11,9 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 10)
 	var h := HBoxContainer.new()
 	add_child(h)
-	for i in 3:
+	for i in 4:
 		var b := Button.new()
-		b.text = ["Nişan", "Klavye", "Görüntü ve ses"][i]
+		b.text = ["Grafik", "Nişan", "Klavye", "Ses"][i]
 		b.toggle_mode = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_open.bind(i))
@@ -32,13 +32,15 @@ func _ready() -> void:
 
 func _open(i: int) -> void:
 	_wait = ""
-	for k in 3:
+	for k in 4:
 		_tabs[k].set_pressed_no_signal(k == i)
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
 	match i:
 		0:
+			_grafik()
+		1:
 			_slider("Fare hassasiyeti", "fare", 0.1, 3.0)
 			_slider("Nişan alırken", "fare_nisan", 0.2, 2.0)
 			_slider("Dürbünde", "fare_durbun", 0.2, 2.0)
@@ -47,7 +49,7 @@ func _open(i: int) -> void:
 			_choice("Dikey eksen", "ters_y", ["Normal", "Ters"])
 			_choice("İmleç rengi", "imlec_renk", ["Beyaz", "Yeşil", "Mavi", "Sarı", "Pembe"])
 			_slider("İmleç boyu", "imlec_boy", 0.5, 2.0)
-		1:
+		2:
 			var info := Label.new()
 			info.text = "Değiştirmek istediğine tıkla, sonra yeni tuşa ya da fare düğmesine bas."
 			info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -73,13 +75,9 @@ func _open(i: int) -> void:
 				for q in Ayar.TUSLAR:
 					Ayar._bind(q[0], q[2])
 				Ayar.save()
-				_open(1))
+				_open(2))
 			_body.add_child(r)
-		2:
-			_choice("Grafik", "kalite", ["Hafif (zayıf bilgisayar)", "Orta", "Yüksek"])
-			_choice("Otomatik düşür", "otomatik", ["Kapalı", "Açık"])
-			_choice("Piksel", "piksel", ["Net", "İnce piksel", "İri piksel"])
-			_choice("Ekran", "tam_ekran", ["Pencere", "Tam ekran"])
+		3:
 			_slider("Ses", "ses", 0.0, 1.0)
 			_slider("Ekran sarsıntısı", "sarsinti", 0.0, 1.0)
 			if not OS.has_feature("web"):
@@ -107,9 +105,41 @@ func _input(e: InputEvent) -> void:
 	# liste kaydığı yerde kalsın
 	var sc := _body.get_parent() as ScrollContainer
 	var y := sc.scroll_vertical
-	_open(1)
+	_open(2)
 	await get_tree().process_frame
 	sc.scroll_vertical = y
+
+
+## Üç hazır düzey: tek tıkla seçilir. Elle seçilince oyun kendiliğinden değiştirmez.
+func _grafik() -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	_body.add_child(h)
+	for i in 3:
+		var b := Button.new()
+		b.text = ["Düşük", "Normal", "Yüksek"][i]
+		b.custom_minimum_size.y = 58
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if Ayar.kalite == i:
+			Ayar.gold_button(b)
+		b.pressed.connect(func() -> void:
+			Ayar.kalite = i
+			Ayar.otomatik = false
+			Ayar.apply()
+			Ayar.save()
+			_open(0))
+		h.add_child(b)
+	var l := Label.new()
+	l.text = ["En akıcısı. Gölge, çimen ve çalı yok, uzak görüş kısa.", "Gölge, çimen ve parlama açık. Çoğu bilgisayar için.", "Uzak ve keskin gölgeler, sık çimen, pürüzsüz kenarlar."][Ayar.kalite]
+	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_color_override("font_color", Ayar.C_DIM)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.add_child(l)
+	_slider("Çözünürlük", "olcek", 0.5, 1.0)
+	_choice("Kasınca düşür", "otomatik", ["Kapalı", "Açık"])
+	_choice("Kare sınırı", "kare", ["Yok", "30", "60"])
+	_choice("Piksel", "piksel", ["Net", "İnce piksel", "İri piksel"])
+	_choice("Ekran", "tam_ekran", ["Pencere", "Tam ekran"])
 
 
 func _row(name_: String) -> HBoxContainer:
@@ -141,7 +171,7 @@ func _slider(name_: String, key: String, lo: float, hi: float, step: float = 0.0
 	s.value_changed.connect(func(x: float) -> void:
 		Ayar.set(key, x)
 		v.text = f % x
-		if key == "ses":
+		if key in ["ses", "olcek"]:
 			Ayar.apply())
 
 

@@ -121,6 +121,9 @@ func show_message(m: String) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	# kutu uzunsa yukarı kayar, alttaki düğmeler ekranda kalır
+	box.position.y = clampf(ui.size.y - box.size.y - 14.0, 10.0, 200.0)
+	box.reset_size()
 	if rig:
 		var to := cam.global_position - rig.position
 		rig.rotation.y = atan2(-to.x, -to.z) + 0.45 + sin(_t * 0.5) * 0.22
@@ -169,6 +172,7 @@ func open(s: String) -> void:
 				show_message("")
 				open("katil"))
 			_btn("Botlarla oyna", func() -> void:
+				Net.bot_sifirla(true)
 				Net.solo()
 				show_message("")
 				open("oda"))
@@ -286,36 +290,38 @@ func _room() -> void:
 			var ib := _btn("İnternetten arkadaş çağır", Net._open_internet)
 			ib.add_theme_font_size_override("font_size", 17)
 			ib.tooltip_text = "Modemden oyun için geçici bir kapı açmasını ister. Oda kapanınca kapanır."
-	_label(left, "Oyuncular: %d" % Net.roster.size(), 18, Ayar.C_DIM)
-	var sc := ScrollContainer.new()
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size.y = clampf(ceilf(Net.roster.size() / 2.0) * 30.0, 30.0, 150.0)
-	left.add_child(sc)
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 18)
-	sc.add_child(g)
-	for r in Net.roster:
-		var me: bool = r == Net.me()
-		var l := _label(g, r.ad + (" (sen)" if me else ""), 19, Ayar.C_GOLD if me else Ayar.C_TEXT)
-		l.custom_minimum_size.x = 188
 	if Net.is_server():
-		var h := HBoxContainer.new()
-		left.add_child(h)
-		var n := _label(h, "", 19)
-		n.custom_minimum_size.x = 215
-		var s := HSlider.new()
-		s.min_value = maxi(2, Net.roster.size())
-		s.max_value = Db.MAX_PLAYERS
-		s.value = Net.bot_target
-		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(s)
-		var say := func(x: float) -> void:
-			Net.bot_target = int(x)
-			n.text = "%d kişi (%d bot)" % [int(x), int(x) - Net.roster.size()]
-		s.value_changed.connect(say)
-		say.call(s.value)
+		var mo := OptionButton.new()
+		for m in Db.MODES:
+			mo.add_item("Mod: " + Db.MODE_NAMES[m])
+		mo.selected = Db.MODES.find(Net.game_mode)
+		mo.item_selected.connect(func(i: int) -> void:
+			Net.set_mode(Db.MODES[i])
+			open("oda"))
+		left.add_child(mo)
+	else:
+		_label(left, "Mod: " + Db.MODE_NAMES.get(Net.game_mode, ""), 20, Ayar.C_GOLD)
+	var info := _label(left, Db.MODE_INFO.get(Net.game_mode, ""), 15, Ayar.C_DIM)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if Net.takimli():
+		_takim_kutusu()
+	else:
+		_label(left, "Oyuncular: %d" % Net.roster.size() + ("  +  %d bot" % Net.bot_ek if Net.bot_ek > 0 else ""), 18, Ayar.C_DIM)
+		var sc := ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.custom_minimum_size.y = clampf(ceilf(Net.roster.size() / 2.0) * 30.0, 30.0, 150.0)
+		left.add_child(sc)
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 18)
+		sc.add_child(g)
+		for r in Net.roster:
+			var me: bool = r == Net.me()
+			var l := _label(g, r.ad + (" (sen)" if me else ""), 19, Ayar.C_GOLD if me else Ayar.C_TEXT)
+			l.custom_minimum_size.x = 188
+		if Net.is_server():
+			_bot_satiri(left, -1, "Yardımcı bot ekle" if Net.game_mode == "botlar" else "Bot ekle", Net.bot_ek)
+	if Net.is_server():
 		var o := OptionButton.new()
 		for t in ["Botlar kolay", "Botlar orta", "Botlar zor"]:
 			o.add_item(t)
@@ -333,9 +339,74 @@ func _room() -> void:
 		open("ana"))
 
 
+## İki sütun: Mavi ve Kırmızı. Herkes kendi takımına geçer, oda sahibi takıma bot ekler.
+func _takim_kutusu() -> void:
+	var renk := [Color("7fb2ff"), Color("ff8a78")]
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	left.add_child(h)
+	var benim: int = Net.me().get("takim", -1)
+	for tm in 2:
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.size_flags_stretch_ratio = 1.0
+		v.custom_minimum_size.x = 188
+		v.add_theme_constant_override("separation", 4)
+		h.add_child(v)
+		var uye: Array = Net.roster.filter(func(r): return r.get("takim", -1) == tm)
+		var b := Button.new()
+		b.text = "%s (%d)" % [["Mavi", "Kırmızı"][tm], uye.size() + Net.bot_takim[tm]] + ("" if benim != tm else "  ✓")
+		b.tooltip_text = "Bu takıma geç"
+		b.add_theme_font_size_override("font_size", 20)
+		b.add_theme_color_override("font_color", renk[tm])
+		b.pressed.connect(func() -> void:
+			Sfx.ui("tik")
+			Net.takim_sec(tm))
+		v.add_child(b)
+		for r in uye:
+			_label(v, r.ad + (" (sen)" if r == Net.me() else ""), 18, renk[tm])
+		if Net.bot_takim[tm] > 0:
+			_label(v, "%d bot" % Net.bot_takim[tm], 18, Ayar.C_DIM)
+		if Net.is_server():
+			_bot_satiri(v, tm, ["Mavi takıma bot ekle", "Kırmızı takıma bot ekle"][tm], Net.bot_takim[tm])
+	var bos: Array = Net.roster.filter(func(r): return r.get("takim", -1) < 0).map(func(r): return r.ad + (" (sen)" if r == Net.me() else ""))
+	if not bos.is_empty():
+		var l := _label(left, "Takım seçmedi: " + ", ".join(bos), 16, Ayar.C_DIM)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if Net.is_server() and Net.roster.size() > 1:
+		var k := _btn("Takımları karıştır", Net.karistir)
+		k.add_theme_font_size_override("font_size", 17)
+
+
+## Bot ekle ve çıkar düğmeleri. tm: -1 takımsız.
+func _bot_satiri(par: Control, tm: int, yazi: String, n: int) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	par.add_child(h)
+	for e in [[yazi, 1], ["-", -1]]:
+		var b := Button.new()
+		b.text = e[0]
+		b.add_theme_font_size_override("font_size", 14 if tm >= 0 else 18)
+		for k in ["normal", "hover", "pressed", "disabled"]:
+			var st: StyleBoxFlat = Ayar.theme.get_stylebox(k, "Button").duplicate()
+			st.content_margin_left = 7
+			st.content_margin_right = 7
+			b.add_theme_stylebox_override(k, st)
+		b.disabled = (n <= 0) if e[1] < 0 else Net.bos_yer() <= 0
+		if e[1] > 0:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			b.custom_minimum_size.x = 34
+		b.pressed.connect(func() -> void:
+			Sfx.ui("tik")
+			Net.bot_ekle(tm, e[1]))
+		h.add_child(b)
+
+
 ## Site varsa oda oradan kurulur (her yerden girilir); yoksa aynı ağ odası açılır.
 func _host() -> void:
 	show_message("")
+	Net.bot_sifirla(false)   # arkadaş odası botsuz açılır, oda sahibi isterse ekler
 	if Net.site() != "":
 		open("bekle")
 		Net.host_site()

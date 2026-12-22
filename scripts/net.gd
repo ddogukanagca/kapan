@@ -19,8 +19,10 @@ signal code_changed
 var roster: Array = []          # {slot, peer, ad, ch, bot}
 var my_name := "Oyuncu"
 
-var bot_target := 10            # toplam oyuncu bu sayıya botlarla tamamlanır
 var bot_level := 1              # 0 kolay, 1 orta, 2 zor
+var game_mode := "klasik"       # Db.MODES
+var bot_ek := 0                 # eklenen bot sayısı (takımsız modlar)
+var bot_takim := [0, 0]         # takım modlarında takım başına eklenen bot
 var online := false
 var in_match := false
 var game: Node = null
@@ -225,8 +227,8 @@ func _reg(ad: String, ver: String) -> void:
 		why = "Oyun sürümleri farklı. Herkes aynı sürümü kullanmalı."
 	elif in_match:
 		why = "Bu odada maç sürüyor. Maç bitince tekrar dene."
-	elif roster.size() >= bot_target:
-		why = "Oda dolu (%d kişi)." % bot_target
+	elif roster.size() >= kapasite():
+		why = "Oda dolu (%d kişi)." % kapasite()
 	if why != "":
 		_deny.rpc_id(id, why)
 		return
@@ -251,14 +253,117 @@ func _deny(msg: String) -> void:
 
 
 func _push_roster() -> void:
-	_set_roster.rpc(roster)
+	# yeni gelene yer açmak için fazla bot çıkar
+	while bos_yer() < 0 and bot_sayisi() > 0:
+		if takimli():
+			bot_takim[0 if bot_takim[0] >= bot_takim[1] else 1] -= 1
+		else:
+			bot_ek -= 1
+	_set_roster.rpc(roster, game_mode, [bot_ek, bot_takim])
 	roster_changed.emit()
 
 
+func bot_sayisi() -> int:
+	return bot_takim[0] + bot_takim[1] if takimli() else bot_ek
+
+
+## Odaya daha kaç bot sığar? Botlara karşı modunda haydutlara yer kalmalı.
+func bos_yer() -> int:
+	return (8 if game_mode == "botlar" else Db.MAX_PLAYERS) - roster.size() - bot_sayisi() if bot_sayisi() > 0 or roster.size() < Db.MAX_PLAYERS else 0
+
+
+func bot_ekle(tm: int, n: int) -> void:
+	if n > 0 and bos_yer() <= 0:
+		return
+	if tm >= 0:
+		bot_takim[tm] = maxi(bot_takim[tm] + n, 0)
+	else:
+		bot_ek = maxi(bot_ek + n, 0)
+	_push_roster()
+
+
+## Tek başına oyunda hazır botlar gelir; arkadaş odası botsuz açılır.
+func bot_sifirla(tek: bool) -> void:
+	bot_ek = (3 if game_mode == "botlar" else 9) if tek else 0
+	bot_takim = [4, 5] if tek else [0, 0]
+
+
+## Oda sahibi modu değiştirir; odadakiler de görür.
+func set_mode(m: String) -> void:
+	if not m in Db.MODES or not is_server():
+		return
+	var eski := game_mode
+	game_mode = m
+	if m != eski and room_code + local_code == "":
+		bot_sifirla(true)
+	_push_roster()
+
+
+## Odaya en çok kaç kişi girebilir?
+func kapasite() -> int:
+	return Db.MAX_PLAYERS
+
+
+func takimli() -> bool:
+	return game_mode in ["bayrak", "kral", "kale"]
+
+
+## Lobide takım seçimi (0 mavi, 1 kırmızı).
+func takim_sec(t: int) -> void:
+	if is_server():
+		_takim_yaz(1, t)
+	else:
+		_takim_iste.rpc_id(1, t)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _takim_iste(t: int) -> void:
+	if multiplayer.is_server() and not in_match:
+		_takim_yaz(multiplayer.get_remote_sender_id(), t)
+
+
+func _takim_yaz(peer: int, t: int) -> void:
+	for r in roster:
+		if r.peer == peer and t in [0, 1]:
+			r.takim = t
+	_push_roster()
+
+
+## Oda sahibi: insanları iki takıma rastgele ve eşit dağıt.
+func karistir() -> void:
+	var l := roster.duplicate()
+	l.shuffle()
+	for i in l.size():
+		l[i].takim = i % 2
+	_push_roster()
+
+
+## Takım seçmeyenler küçük takıma gider. Eksik varsa neden başlayamadığını döndürür.
+func _takimlar(list: Array) -> String:
+	var n := [0, 0]
+	if game_mode == "botlar":
+		for r in list:
+			r.takim = 0
+		return ""
+	for r in list:
+		if r.get("takim", -1) >= 0:
+			n[r.takim] += 1
+	for r in list:
+		if r.get("takim", -1) < 0:
+			r.takim = 0 if n[0] <= n[1] else 1
+			n[r.takim] += 1
+	if n[0] == 0 or n[1] == 0:
+		return "Bir takım boş: takım değiştirin ya da bot ekleyin."
+	return ""
+
+
 @rpc("authority", "call_remote", "reliable")
-func _set_roster(r: Array) -> void:
+func _set_roster(r: Array, m: String = "klasik", b: Array = [0, [0, 0]]) -> void:
 	var first := roster.is_empty()
 	roster = r
+	game_mode = m
+	bot_ek = b[0]
+	bot_takim = b[1]
 	if first:
 		joined.emit()
 	roster_changed.emit()
@@ -288,14 +393,49 @@ func start_match(seed_: int = 0) -> void:
 	var names := Db.BOT_NAMES.duplicate()
 	names.shuffle()
 
+	for r in list:
+		if not takimli():
+			r.erase("takim")
+	var botlar: Array = []
+	for tm in 2:
+		for i in (bot_takim[tm] if takimli() else 0):
+			botlar.append(tm)
+	if not takimli():
+		botlar.resize(bot_ek)
+		botlar.fill(-1)
 	for s in Db.MAX_PLAYERS:
-		if list.size() >= bot_target:
+		if botlar.is_empty():
 			break
 		if s in used:
 			continue
-		list.append({slot = s, peer = 1, ad = names.pop_back(), bot = true})
+		used.append(s)
+		var b := {slot = s, peer = 1, ad = names.pop_back(), bot = true}
+		var tm: int = botlar.pop_front()
+		if tm >= 0:
+			b.takim = tm
+		list.append(b)
+	if game_mode in Db.TAKIM_MODLARI:
+		var neden := _takimlar(list)
+		if neden != "":
+			failed.emit(neden)
+			return
+	elif list.size() < 2:
+		failed.emit("En az iki kişi gerekli: arkadaşını çağır ya da bot ekle.")
+		return
+	if game_mode == "botlar":
+		# haydutlar: takım büyüdükçe sahaya daha çoğu sığar
+		var azami := mini(Db.MAX_PLAYERS - list.size(), 5 + list.size() * 2)
+		var no := 1
+		for s in Db.MAX_PLAYERS:
+			if azami <= 0:
+				break
+			if s in used:
+				continue
+			azami -= 1
+			list.append({slot = s, peer = 1, ad = "Haydut %d" % no, bot = true, takim = 1})
+			no += 1
 	list.sort_custom(func(a, b): return a.slot < b.slot)
-	_cfg = {seed = seed_ if seed_ != 0 else randi() & 0x7fffffff, list = list, level = bot_level, test = seed_ != 0}
+	_cfg = {seed = seed_ if seed_ != 0 else randi() & 0x7fffffff, list = list, level = bot_level, test = seed_ != 0, mode = game_mode}
 	if room_code != "":
 		multiplayer.multiplayer_peer.tell({t = "durum", macta = true})
 	_loaded = {}

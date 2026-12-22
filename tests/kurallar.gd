@@ -33,7 +33,7 @@ func _ready() -> void:
 	_code_tests()
 	_table_tests()
 	Net.solo()
-	Net.bot_target = 4
+	Net.bot_ek = 3
 	Net.match_started.connect(_go)
 	Net.start_match(7)
 

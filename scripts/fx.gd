@@ -179,6 +179,12 @@ func bullet(w: String) -> MeshInstance3D:
 		return a
 	var m := MeshInstance3D.new()
 	m.mesh = _cube
+	if w == "sakiz":
+		m.material_override = _mat(Color("ff7fc8"), 1.2)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.set_meta("s", Vector3(0.16, 0.16, 0.16))
+		add_child(m)
+		return m
 	m.material_override = _mat(Color("ffe9a8"), 1.8)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.set_meta("s", Vector3(0.045, 0.045, 5.0) if w == "sniper" else (Vector3(0.022, 0.022, 0.9) if w == "pompali" else Vector3(0.028, 0.028, 2.4)))

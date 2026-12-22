@@ -2,7 +2,7 @@ extends Node
 ## Ayarlar, giriş eylemleri ve ortak arayüz teması.
 
 const PATH := "user://ayar2.cfg"
-const KEYS := ["ad", "fare", "fare_nisan", "fare_durbun", "fov", "nisan_bas", "ters_y", "imlec_renk", "imlec_boy", "sunucu", "tuslar", "otomatik", "ses", "kalite", "piksel", "sarsinti", "tam_ekran"]
+const KEYS := ["ad", "fare", "fare_nisan", "fare_durbun", "fov", "nisan_bas", "ters_y", "imlec_renk", "imlec_boy", "sunucu", "tuslar", "otomatik", "ses", "kalite", "olcek", "kare", "piksel", "sarsinti", "tam_ekran"]
 const IMLEC := ["ffffff", "7dff8a", "5fe3ff", "ffe25a", "ff6ad5"]
 ## Değiştirilebilen tuşlar: eylem, görünen ad, varsayılan. Eksi sayılar fare düğmesidir (-1 sol, -2 sağ).
 const TUSLAR := [
@@ -29,6 +29,8 @@ var tuslar := {}           # eylem -> tuş kodu (değiştirilenler)
 var otomatik := true       # kare hızı düşükse grafiği kendisi düşürür
 var ses := 0.8
 var kalite := 1          # 0 düşük, 1 orta, 2 yüksek
+var olcek := 1.0         # çizim çözünürlüğü (düzeyin üstüne çarpılır)
+var kare := 0            # 0 sınırsız, 1: 30, 2: 60
 var piksel := 0          # 0 net, 1 ince piksel, 2 iri piksel
 var sarsinti := 1.0
 var tam_ekran := false
@@ -83,9 +85,9 @@ func apply() -> void:
 		vp.scaling_3d_scale = 0.5 if piksel == 1 else 0.3334
 	else:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		vp.scaling_3d_scale = [0.62, 1.0, 1.0][kalite]
+		vp.scaling_3d_scale = [0.62, 1.0, 1.0][kalite] * clampf(olcek, 0.5, 1.0)
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][kalite], true)
-	Engine.max_fps = 60 if kalite == 0 else 0
+	Engine.max_fps = [60 if kalite == 0 else 0, 30, 60][kare]
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if tam_ekran else DisplayServer.WINDOW_MODE_WINDOWED
 	var cur := DisplayServer.window_get_mode()
 	if tam_ekran and cur != want:

@@ -35,8 +35,11 @@ func _ready() -> void:
 	Net.local_only = opt.has("yerel")
 	if opt.has("site"):
 		Ayar.sunucu = opt.site
-	Net.bot_target = int(opt.get("bots", 10))
 	Net.bot_level = int(opt.get("level", 1))
+	Net.game_mode = str(opt.get("mode", "klasik"))
+	var bn := int(opt.get("bots", 10))
+	Net.bot_ek = bn - 1
+	Net.bot_takim = [(bn + 1) / 2 - 1, bn / 2]
 	Engine.time_scale = float(opt.get("fast", 1.0))
 	if Engine.time_scale > 1.0:
 		Engine.max_physics_steps_per_frame = 32
@@ -206,7 +209,7 @@ func _icons() -> void:
 		wait.append(_icon("w_" + w, Vector2i(256, 128)))
 	for k in Db.ABILITIES:
 		wait.append(_icon("y_" + k, Vector2i(128, 128)))
-	for k in ["mermi", "sargi", "ilkyardim", "yelek"]:
+	for k in ["mermi", "sargi", "ilkyardim", "yelek", "barikat", "muz", "yastik"]:
 		wait.append(_icon("e_" + k, Vector2i(128, 128)))
 	for i in Db.CHARS.size():
 		wait.append(_icon("k_%d" % i, Vector2i(160, 160)))

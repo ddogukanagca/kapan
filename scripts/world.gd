@@ -9,6 +9,10 @@ const HALF := 192
 const N := HALF * 2 + 1
 const L_TERRAIN := 1
 const L_PROP := 4
+const L_MERMI := 8       # mermi, nişan ve görüş bunu görür: görünen modelin kendisi
+## Kutusu görüntüsünden taşan eşyalar: gövde sade şekle, mermi modele çarpar.
+const HASSAS := ["cit", "masa", "yatak", "kaya0", "kaya1", "kaya2"]
+static var _sekil := {}
 const T := 0.24          # duvar kalınlığı
 const WALL_H := 3.0
 
@@ -25,6 +29,7 @@ var fog_c := Vector2.ZERO         # sisli bataklık
 var fog_r := 25.0
 var plaza := Vector2.ZERO         # yıkık meydan: her haritada başka yerde
 var water_y := 3.0
+var limit := 152.0                # oyuncu bundan öteye geçemez
 var profile := false
 var solids: Array = []            # [Transform3D, boyut]: botların yol ağı için
 var _taken := {}                  # 8 metrelik kareler -> [x, z, yarıçap] listesi
@@ -377,6 +382,7 @@ func _mist() -> void:
 # ------------------------------------------------------------------- evler ---
 
 func _shape(body: StaticBody3D, xf: Transform3D, size: Vector3) -> void:
+	xf = _duz_eksen(xf)
 	var b := BoxShape3D.new()
 	b.size = size
 	var c := CollisionShape3D.new()
@@ -386,9 +392,16 @@ func _shape(body: StaticBody3D, xf: Transform3D, size: Vector3) -> void:
 	solids.append([xf, size])
 
 
+## Aynalı evde eksen ters döner; kutu simetrik olduğu için eksenini geri çevirmek aynı kutuyu verir.
+func _duz_eksen(t: Transform3D) -> Transform3D:
+	if t.basis.determinant() < 0.0:
+		t.basis.x = -t.basis.x
+	return t
+
+
 func _body() -> StaticBody3D:
 	var b := StaticBody3D.new()
-	b.collision_layer = L_PROP
+	b.collision_layer = L_PROP | L_MERMI
 	b.collision_mask = 0
 	return b
 
@@ -447,6 +460,8 @@ class House:
 func _house(h: Dictionary) -> void:
 	var y := height(h.pos.x, h.pos.y)
 	var xf := Transform3D(Basis(Vector3.UP, h.rot * PI * 0.5), Vector3(h.pos.x, y + 0.04, h.pos.y))
+	if h.get("ayna", false):
+		xf.basis.x = -xf.basis.x
 	h.xf = xf
 	_take(h.pos.x, h.pos.y, maxf(h.w, h.d) * 0.5 + 1.6)
 	var k := House.new()
@@ -590,10 +605,9 @@ func _gable(k: House, w: float, d: float, y: float, gm: String) -> void:
 			var nx: float = sg if off == 0.0 else -sg
 			k.mb.poly(gm, k.tint, xf * pts, (xf.basis * Vector3(nx, 0, 0)).normalized(), PackedVector2Array([Vector2(-d * 0.5, -y), Vector2(d * 0.5, -y), Vector2(0, -y - rise)]))
 		var cp := ConvexPolygonShape3D.new()
-		cp.points = pp
+		cp.points = xf * pp
 		var cs := CollisionShape3D.new()
 		cs.shape = cp
-		cs.transform = xf
 		k.body.add_child(cs)
 
 
@@ -610,11 +624,46 @@ func _add_mm(n: String, t: Transform3D) -> void:
 
 
 func _solid(n: String, t: Transform3D) -> void:
+	t = _duz_eksen(t)
 	_add_mm(n, t)
 	var c: Array = COL[n]
 	var body := _body()
-	_shape(body, Transform3D(t.basis, t.origin + t.basis * Vector3(0, c[1], 0)), c[0])
+	var kt := Transform3D(t.basis, t.origin + t.basis * Vector3(0, c[1], 0))
+	if not n in HASSAS:
+		_shape(body, kt, c[0])
+		add_child(body)
+		return
+	body.collision_layer = L_PROP
+	if n.begins_with("kaya"):
+		solids.append([kt, c[0]])
+		_ekle(body, t, _sekil_al(n, true))
+	else:
+		_shape(body, kt, c[0])
 	add_child(body)
+	var mb := _body()
+	mb.collision_layer = L_MERMI
+	_ekle(mb, t, _sekil_al(n, false))
+	add_child(mb)
+
+
+func _ekle(b: StaticBody3D, t: Transform3D, s: Shape3D) -> void:
+	var cs := CollisionShape3D.new()
+	cs.shape = s
+	b.transform = t
+	b.add_child(cs)
+
+
+## Modelden çıkarılan şekil bir kez kurulur, bütün eşleri paylaşır.
+static func _sekil_al(n: String, govde: bool) -> Shape3D:
+	var k := n + ("g" if govde else "m")
+	if not _sekil.has(k):
+		if govde:
+			_sekil[k] = load("res://assets/models/%s_g.res" % n)     # build_assets.gd hazırlar
+		else:
+			var s: ConcavePolygonShape3D = A.mesh(n).create_trimesh_shape()
+			s.backface_collision = true
+			_sekil[k] = s
+	return _sekil[k]
 
 
 func _put_in(xf: Transform3D, n: String, p: Vector3, yaw: float) -> void:
