@@ -33,6 +33,9 @@ var plaza_y := 11.0
 var sun: DirectionalLight3D
 var env: Environment
 
+## Olağan sis; bataklığa girince player_ctl koyulaştırır.
+const FOG_COL := Color("c3d2dc")
+const FOG_D := 0.0015
 const HOUSE_TINTS := ["f7efe0", "e9b98a", "b9cfc4", "e6d08a", "c9d6e6", "e2a08c"]
 ## Çarpışma kutuları: [boyut, merkez yüksekliği]
 const COL := {
@@ -267,7 +270,9 @@ func slope(x: float, z: float) -> float:
 func _terrain() -> void:
 	if DisplayServer.get_name() != "headless":
 		var m := A.mat("arazi_harita")
-		m.set_shader_parameter("yukseklik", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, H.to_byte_array())))
+		var yt := ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, H.to_byte_array()))
+		m.set_shader_parameter("yukseklik", yt)
+		A.mat("su").set_shader_parameter("yukseklik", yt)
 		m.set_shader_parameter("zemin", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RG8, W)))
 		var near := _grid(64, 1)
 		var far := _grid(64, 4)
@@ -852,7 +857,7 @@ func _flush_mm() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = uzak[k].commit()
 		mi.position = Vector3((k.x + 0.5) * cell, 8.0, (k.y + 0.5) * cell)
-		mi.material_override = A.mat("voksel")
+		mi.material_override = A.mat("uzak")
 		mi.visibility_range_begin = 70.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
@@ -863,8 +868,8 @@ func _flush_mm() -> void:
 func _environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-38), deg_to_rad(-52), 0)
-	sun.light_color = Color("ffe0b0")
-	sun.light_energy = 1.55
+	sun.light_color = Color("ffe3b8")
+	sun.light_energy = 1.75
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 130.0
 	sun.directional_shadow_blend_splits = true
@@ -880,28 +885,29 @@ func _environment() -> void:
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.15
+	env.ambient_light_energy = 1.35
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		# WebGL'de gökten gelen dolaylı ışık zayıf kalıyor
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color("c3d3e2")
-		env.ambient_light_energy = 1.25
-		sun.light_energy = 0.85
+		env.ambient_light_color = Color("a8c4ea")
+		env.ambient_light_energy = 1.0
+		sun.light_energy = 1.5
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 4.5
 	env.ssao_enabled = true
 	env.ssao_radius = 1.4
 	env.ssao_intensity = 2.2
 	env.fog_enabled = true
-	env.fog_light_color = Color("d9c7a8")
-	env.fog_density = 0.0013
+	env.fog_light_color = FOG_COL
+	env.fog_density = FOG_D
+	env.fog_sun_scatter = 0.12
 	env.fog_sky_affect = 0.0
 	env.fog_aerial_perspective = 0.35
 	env.glow_enabled = true
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.03
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.02
+	env.adjustment_saturation = 1.06
 	env.adjustment_contrast = 1.04
 	var we := WorldEnvironment.new()
 	we.environment = env

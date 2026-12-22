@@ -46,6 +46,7 @@ Kopan oyuncunun yerini bot alır. Maç sürerken odaya girilemez.
 | `scripts/world.gd`, `island.gd`, `grass.gd` | Harita, ada, çimen |
 | `scripts/hud.gd`, `menu.gd`, `settings_box.gd`, `ayar.gd` | Arayüz, ayarlar, tuşlar |
 | `shaders/ana.gdshader`, `saydam.gdshader` | Bütün malzemeler. Yeni malzeme için yeni dosya açma: tarayıcıda ilk açılışı uzatır |
+| `shaders/ortak.gdshaderinc` | Ortak renk işlevleri. `ayrinti` değeri zayıf modda (kalite 0) 0 olur, pahalı ayrıntılar atlanır |
 | `tools/build_assets.gd` | Model, doku ve sesleri üretir |
 
 ## Testler
@@ -57,6 +58,7 @@ Kopan oyuncunun yerini bot alır. Maç sürerken odaya girilemez.
 - Klavye, fare ve ekranlar: `G --path . res://tests/giris.tscn -- <klasör>` (pencere açılmalı)
 - Botlarla tam maç: `G --headless --fixed-fps 60 --path . -- --solo --auto --log --bots=20 --once`
 - Tarayıcı ölçümü: sunucu açıkken `node tests/web.mjs "http://localhost:8080/?solo&auto&olc" 40 4` (son sayı işlemciyi yavaşlatır)
+- Görsel karşılaştırma (hep aynı açılar, ekran kartı süresiyle): `G --path . --rendering-method gl_compatibility --resolution 1280x720 --script res://tests/goster_gorsel.gd -- <klasör> <kalite>`
 - Kötü internet: sunucuyu `GECIKME=90 OYNAKLIK=120` ile aç
 
 ## Bilinen sınırlar

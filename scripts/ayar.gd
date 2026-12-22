@@ -75,6 +75,7 @@ func apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(ses * ses, 0.0001)))
 	if DisplayServer.get_name() == "headless":
 		return
+	RenderingServer.global_shader_parameter_set(&"ayrinti", 0.0 if kalite == 0 else 1.0)
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][kalite]
 	if piksel > 0:

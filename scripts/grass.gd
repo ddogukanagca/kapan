@@ -3,7 +3,9 @@ extends Node3D
 
 const A := preload("res://scripts/assets.gd")
 const CELL := 14.0
-const COLS := ["4f8439", "5a9140", "669d48", "77aa52", "93a552"]
+## Çimenin rengi zeminden gelir (ana.gdshader); bunlar yalnız küçük sapmalardır, 0.5 değiştirmez.
+const TONS := [Vector3(0.42, 0.46, 0.44), Vector3(0.48, 0.50, 0.46), Vector3(0.54, 0.53, 0.46), Vector3(0.66, 0.56, 0.42)]
+const CICEK := ["fff6e4", "ffd84a", "f08aa8", "9aa6f0"]
 
 var world: Node3D
 var _cells := {}                 # Vector2i -> MultiMeshInstance3D
@@ -22,8 +24,10 @@ func _ready() -> void:
 		var s := Vector3(cos(a), 0, sin(a)) * 0.028
 		var hh := 0.24 + (i % 3) * 0.07
 		var l := Vector3(cos(a + 1.0), 0, sin(a + 1.0)) * 0.07 + Vector3(0, hh, 0)
-		V.append_array([o - s, o + s, o + s + l, o - s, o + s + l, o - s + l])
-		V.append_array([o - s, o + s + l, o + s, o - s, o - s + l, o + s + l])
+		# uca doğru incelir
+		var u := s * 0.45
+		V.append_array([o - s, o + s, o + u + l, o - s, o + u + l, o - u + l])
+		V.append_array([o - s, o + u + l, o + s, o - s, o - u + l, o + u + l])
 		for q in 12:
 			NN.append(Vector3.UP)
 	var arr := []
@@ -37,7 +41,8 @@ func _ready() -> void:
 func set_quality(k: int) -> void:
 	visible = k > 0
 	_radius = [0.0, 40.0, 60.0][k]
-	_count = [0, 260, 420][k]
+	_count = [0, 300, 460][k]
+	A.mat("cim").set_shader_parameter("cim_uzak", maxf(_radius, 1.0))
 	for c in _cells.values():
 		c.queue_free()
 	_cells.clear()
@@ -102,7 +107,14 @@ func _make(k: Vector2i) -> void:
 	mm.instance_count = ts.size()
 	for i in ts.size():
 		mm.set_instance_transform(i, ts[i])
-		mm.set_instance_custom_data(i, Color(COLS[rng.randi() % COLS.size()]))
+		# çiçekler öbek öbek çıkar
+		var g := ts[i].origin + c
+		if rng.randf() < 0.5 and world.noise.get_noise_2d(g.x * 5.0 + 300.0, g.z * 5.0) > 0.3:
+			var f := Color(CICEK[posmod(int(world.noise.get_noise_2d(g.x * 2.0, g.z * 2.0 + 700.0) * 14.0), CICEK.size())])
+			mm.set_instance_custom_data(i, Color(f.r, f.g, f.b, 1.0))
+		else:
+			var tn: Vector3 = TONS[rng.randi() % TONS.size()]
+			mm.set_instance_custom_data(i, Color(tn.x, tn.y, tn.z, 0.0))
 	mi.multimesh = mm
 	mi.position = c
 	mi.material_override = A.mat("cim")

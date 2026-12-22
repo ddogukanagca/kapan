@@ -206,8 +206,8 @@ func _camera(dt: float) -> void:
 	# sisli bataklıkta görüş kısalır
 	var fogged: bool = game.world.in_fog(cam.position)
 	_env_fog = lerpf(_env_fog, 1.0 if fogged else 0.0, 1.0 - exp(-dt * 1.6))
-	game.world.env.fog_density = lerpf(0.0013, 0.055, _env_fog)
-	game.world.env.fog_light_color = Color("d9c7a8").lerp(Color("c3ceca"), _env_fog)
+	game.world.env.fog_density = lerpf(game.world.FOG_D, 0.055, _env_fog)
+	game.world.env.fog_light_color = (game.world.FOG_COL as Color).lerp(Color("c3ceca"), _env_fog)
 	game.world.env.fog_sky_affect = _env_fog * 0.9
 	# sarsıntı
 	if trauma > 0.0:

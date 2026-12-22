@@ -42,6 +42,13 @@ window/stretch/aspect="expand"
 common/physics_ticks_per_second=60
 common/physics_interpolation=false
 
+[shader_globals]
+
+ayrinti={
+"type": "float",
+"value": 1.0
+}
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

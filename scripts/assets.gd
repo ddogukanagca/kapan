@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Doku dizisindeki sıra. İlk beşi yapı, son dördü zemin (ana.gdshader bu sırayı bilir).
 const BLOK := ["siva", "tas", "tahta", "kiremit", "zemin", "cimen", "toprak", "kum", "kaya"]
-const KATI := {voksel = 0, agac = 0, karakter = 1, blok_dizi = 2, arazi = 3, arazi_harita = 4, cim = 5}
+const KATI := {voksel = 0, agac = 0, karakter = 1, blok_dizi = 2, arazi = 3, arazi_harita = 4, cim = 5, uzak = 0}
 const SAYDAM := {su = 0, alan = 1, pus = 2, halka = 3}
 
 static var _m := {}
@@ -37,6 +37,9 @@ static func mat(n: String) -> ShaderMaterial:
 		m.set_shader_parameter("dokular", _textures())
 		if n == "agac":
 			m.set_shader_parameter("ruzgar", 0.022)
+		elif n == "uzak":
+			# uzaktaki birleşik model: rüzgâr yok denecek kadar az, yaprak tonu yakındakiyle aynı
+			m.set_shader_parameter("ruzgar", 0.00001)
 	elif SAYDAM.has(n):
 		m.shader = load("res://shaders/saydam.gdshader")
 		m.set_shader_parameter("tur", SAYDAM[n])

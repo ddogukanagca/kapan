@@ -11,6 +11,8 @@ func quality(k: int) -> void:
 	var w: Node3D = get_parent().world
 	w.env.ssao_enabled = k > 1 and not OS.has_feature("web")
 	w.env.glow_enabled = k > 0
+	# tarayıcıda parlama kapalıyken görüntü daha koyu çıkar
+	w.env.tonemap_exposure = 1.3 if k == 0 else 1.0
 	w.sun.shadow_enabled = k > 0
 	w.sun.directional_shadow_max_distance = [40.0, 65.0, 130.0][k]
 	w.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if k == 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
