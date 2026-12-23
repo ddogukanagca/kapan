@@ -864,7 +864,7 @@ func _flush_mm() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var cell := 40.0
-	var uzak := {}                # bölge -> SurfaceTool
+	var uzak := {}                # bölge -> [[model, yer], ...]
 	for n in _mm:
 		var cells := {}
 		for t in _mm[n]:
@@ -880,9 +880,9 @@ func _flush_mm() -> void:
 			var c := Vector3((k.x + 0.5) * cell, 8.0, (k.y + 0.5) * cell)
 			if not inner and not n.begins_with("cali"):
 				if not uzak.has(k):
-					uzak[k] = SurfaceTool.new()
+					uzak[k] = []
 				for t in cells[k]:
-					uzak[k].append_from(cm, 0, Transform3D(t.basis, t.origin - c))
+					uzak[k].append([cm, Transform3D(t.basis, t.origin - c)])
 			for lod in 2:
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -904,9 +904,13 @@ func _flush_mm() -> void:
 				if lod == 1 and not tree:
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
+	# bölgeler tek tek birleştirilir: hepsi birden açılınca bellek bir anlığına 160 MB sıçrıyordu
 	for k in uzak:
+		var st := SurfaceTool.new()
+		for q in uzak[k]:
+			st.append_from(q[0], 0, q[1])
 		var mi := MeshInstance3D.new()
-		mi.mesh = uzak[k].commit()
+		mi.mesh = st.commit()
 		mi.position = Vector3((k.x + 0.5) * cell, 8.0, (k.y + 0.5) * cell)
 		mi.material_override = A.mat("uzak")
 		mi.visibility_range_begin = 70.0

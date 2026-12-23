@@ -4,6 +4,7 @@ extends Node
 ## Test seçenekleri (-- işaretinden sonra):
 ##   --solo | --host | --join=IP | --find    --bots=10  --level=1  --start-at=2 (oda bu sayıya ulaşınca başlat)
 ##   --auto (oyuncuyu bot yönetir)  --yerel (yalnızca bu bilgisayar)  --seed=7  --fast=4
+##   --olc (akıcılık ve bellek ölçümü yazar)
 ##   --shots=klasör  --every=4 (saniye)  --quit-after=60  --ad=İsim  --kar=3  --once (tek maçtan sonra kapan)
 
 const Menu := preload("res://scripts/menu.gd")
@@ -68,6 +69,8 @@ func _ready() -> void:
 	if opt.has("solo"):
 		Net.solo()
 		Net.start_match(int(opt.get("seed", 0)))
+		if opt.has("dongu"):
+			_dongu()
 	elif opt.has("oda"):
 		menu.invite = str(opt.oda).to_upper().substr(0, 5)
 		menu.open("davet")
@@ -290,6 +293,8 @@ func _icon(n: String, size: Vector2i) -> SubViewport:
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
+	# yalnız 3B çizilir: tarayıcıda her 2B çizim 2 MB ayırıyor ve hiç bırakmıyordu (toplam 175 MB)
+	RenderingServer.viewport_set_disable_2d(vp.get_viewport_rid(), true)
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -361,6 +366,8 @@ func _process(dt: float) -> void:
 			# yavas: karelerin en kötü %5'i bu süreden uzun
 			print("OLCUM fps %.0f ort %.1f ms yavas %.1f ms en %.0f ms islem %.1f fizik %.1f cizim %d nesne %d kalite %d evre %d" % [n * 1000.0 / top, top / n, _kareler[int(n * 0.95)], _kareler[-1], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Ayar.kalite, game.phase if game else -1])
 			_kareler.clear()
+			var mb := 1.0 / 1048576.0
+			print("BELLEK oyun %.0f enb %.0f ekran %.0f doku %.0f model %.0f MB nesne %d kaynak %d sahipsiz %d" % [OS.get_static_memory_usage() * mb, OS.get_static_memory_peak_usage() * mb, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) * mb, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) * mb, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) * mb, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
 	if opt.has("quit-after") and _life > float(opt["quit-after"]):
 		print("SURE DOLDU")
 		get_tree().quit()
@@ -372,6 +379,20 @@ func _process(dt: float) -> void:
 			_shot_n += 1
 			print("GECIKME payi %.3f ping %d" % [Net.hat.pay, Net.ping])
 			print("FPS ", Engine.get_frames_per_second(), " ucgen ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+
+
+## Bellek denemesi: --dongu=salgin,kral,klasik  --sure=12 : modları sırayla açar, aradaki artış sızıntıyı gösterir.
+func _dongu() -> void:
+	for m in str(opt.dongu).split(",", false):
+		await get_tree().create_timer(float(opt.get("sure", 12))).timeout
+		print("DONGU bitti ", Net.game_mode)
+		quit_to_menu()
+		await get_tree().create_timer(3.0).timeout
+		print("DONGU ", m)
+		Net.game_mode = m
+		Net.kral_harita = ""
+		Net.solo()
+		Net.start_match(int(opt.get("seed", 0)))
 
 
 func _exit_tree() -> void:

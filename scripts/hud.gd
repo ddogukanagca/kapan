@@ -351,7 +351,10 @@ func _draw_all() -> void:
 		y += 34
 	if _big[1] > 0.0:
 		var k: float = _big[1] / _big[2]
-		_t(Vector2(c.x, S.y * 0.38), _big[0], int(110 + 50 * pow(k, 4.0)), Color(Ayar.C_GOLD, minf(k * 3.0, 1.0)), 1, true)
+		# yazı boyu değil çizim büyütülür: her ayrı boy bellekte 2 MB'lık yeni bir yazı resmi bırakır
+		draw.draw_set_transform(Vector2(c.x, S.y * 0.38), 0.0, Vector2.ONE * (1.0 + 0.45 * pow(k, 4.0)))
+		_t(Vector2.ZERO, _big[0], 110, Color(Ayar.C_GOLD, minf(k * 3.0, 1.0)), 1, true)
+		draw.draw_set_transform(Vector2.ZERO)
 	y = S.y * 0.56
 	for l in _loot:
 		var a := clampf(l[1], 0.0, 1.0)
