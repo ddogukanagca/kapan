@@ -36,6 +36,8 @@ func _initialize() -> void:
 		_textures()
 	if _want("snd"):
 		_sounds()
+	if _only == "sik":
+		_sik_hepsi()
 	print("Varliklar hazir: ", Time.get_ticks_msec() - t, " ms")
 	quit()
 
@@ -261,7 +263,23 @@ func _mesh(g: PackedInt32Array, n: Vector3i, i0: Vector3i, v: float, soft: float
 func save(name: String, m: ArrayMesh) -> void:
 	var f := m.surface_get_array_index_len(0) / 6
 	print("  ", name, "  yuz: ", f, "  boyut: ", m.get_aabb().size.snappedf(0.01))
-	ResourceSaver.save(m, OUT + "models/" + name + ".res", ResourceSaver.FLAG_COMPRESS)
+	ResourceSaver.save(sik(m), OUT + "models/" + name + ".res", ResourceSaver.FLAG_COMPRESS)
+
+
+## Köşe başına 24 yerine 12 bayt: ekran kartında ve tarayıcıda yarı yer kaplar.
+func sik(m: ArrayMesh) -> ArrayMesh:
+	var y := ArrayMesh.new()
+	for i in m.get_surface_count():
+		y.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(i), [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	return y
+
+
+## Yalnız --only=sik ile: var olan modelleri yeniden üretmeden sıkıştırır.
+func _sik_hepsi() -> void:
+	for f in DirAccess.get_files_at(OUT + "models"):
+		var r := ResourceLoader.load(OUT + "models/" + f, "", ResourceLoader.CACHE_MODE_IGNORE)
+		if r is ArrayMesh and not (r.surface_get_format(0) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES):
+			ResourceSaver.save(sik(r), OUT + "models/" + f, ResourceSaver.FLAG_COMPRESS)
 
 
 ## Modeli ve uzaktan görülen kaba sürümünü (_u) kaydeder.

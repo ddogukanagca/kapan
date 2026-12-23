@@ -910,7 +910,7 @@ func _flush_mm() -> void:
 		for q in uzak[k]:
 			st.append_from(q[0], 0, q[1])
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
+		mi.mesh = st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		mi.position = Vector3((k.x + 0.5) * cell, 8.0, (k.y + 0.5) * cell)
 		mi.material_override = A.mat("uzak")
 		mi.visibility_range_begin = 70.0

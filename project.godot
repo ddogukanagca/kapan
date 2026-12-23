@@ -27,6 +27,7 @@ gdscript/warnings/shadowed_variable=0
 window/size/viewport_width=1600
 window/size/viewport_height=900
 window/size/resizable=true
+window/dpi/allow_hidpi.web=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
@@ -43,6 +44,10 @@ limits/webrtc/max_channel_in_buffer_kb=1024
 [physics]
 
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/limits/temporary_memory_buffer_size=4
+jolt_physics_3d/limits/max_bodies=4096
+jolt_physics_3d/limits/max_body_pairs=8192
+jolt_physics_3d/limits/max_contact_constraints=4096
 common/physics_ticks_per_second=60
 common/physics_interpolation=false
 

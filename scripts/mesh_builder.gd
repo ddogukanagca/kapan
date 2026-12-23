@@ -62,7 +62,7 @@ func build() -> MeshInstance3D:
 	a[Mesh.ARRAY_COLOR] = C
 	a[Mesh.ARRAY_INDEX] = I
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 	var mi := MeshInstance3D.new()
 	mi.mesh = am
 	mi.material_override = A.mat("blok_dizi")

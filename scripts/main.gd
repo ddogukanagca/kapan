@@ -224,7 +224,7 @@ func _zayif(z: bool) -> void:
 
 ## Zayıf bilgisayar: maç sırasında kare hızı düşük kalırsa grafiği kendisi hafifletir.
 func _auto_quality(dt: float) -> void:
-	if not Ayar.otomatik or game == null or not game.started or Ayar.kalite == 0 or opt.has("shots"):
+	if opt.has("olc") or not Ayar.otomatik or game == null or not game.started or Ayar.kalite == 0 or opt.has("shots"):
 		return
 	_fps_t += dt
 	_fps_n += 1
